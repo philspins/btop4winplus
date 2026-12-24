@@ -218,7 +218,7 @@ Also needs a UTF8 locale and a font that covers:
 
 #### Options-menu
 
-GPU monitoring settings are grouped under the GPU tab (press `6` in the options menu) and disk settings under the disk tab (`7`).
+GPU monitoring settings are grouped under the GPU tab (press `3` in the options menu) and disk settings under the disk tab (`5`).
 The GPU panel shows load history and a right-hand summary of clock, temperature, load,
 and **VRAM** usage. GPU monitoring still requires the Libre Hardware Monitor build.
 
