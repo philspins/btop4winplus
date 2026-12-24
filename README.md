@@ -3,7 +3,7 @@
 ![Windows](https://img.shields.io/badge/-Windows-red?logo=windows)
 ![Usage](https://img.shields.io/badge/Usage-System%20resource%20monitor-yellow)
 ![c++20](https://img.shields.io/badge/cpp-c%2B%2B20-green)
-![latest_release](https://img.shields.io/github/v/tag/aristocratos/btop4win?label=release)
+![latest_release](https://img.shields.io/github/v/release/philspins/btop4winplus?label=release)
 
 
 
@@ -253,13 +253,15 @@ Custom layouts calculate their minimum terminal size from the selected panels.
 
 1. Make sure you have the latest MSVC Runtime Libraries installed: https://aka.ms/vs/17/release/vc_redist.x64.exe
 
-2. Download package of choice from latest [release](https://github.com/aristocratos/btop4win/releases/latest)
+2. Download package of choice from latest [release](https://github.com/philspins/btop4winplus/releases/latest)
 
 3. Extract the btop4win folder anywhere and run btop4win.exe.
 
 ### Package managers
 
 #### Scoop
+
+The Scoop packages below install the original, no longer maintained btop4win, not btop4win+++.
 
 * [`btop`](https://scoop.sh/#/apps?q=btop&s=0&d=1&o=true)
   ```powershell
