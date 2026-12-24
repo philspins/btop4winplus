@@ -1,0 +1,9 @@
+# Text files are stored as LF in git and checked out as CRLF (see .gitattributes).
+root = true
+
+[*]
+end_of_line = crlf
+insert_final_newline = true
+
+[*.{png,ico}]
+end_of_line = unset

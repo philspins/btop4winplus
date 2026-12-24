@@ -15,6 +15,9 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Line endings
+        shell: pwsh
+        run: ./scripts/check-line-endings.ps1
       - name: Layout tests
         shell: bash
         run: |
