@@ -46,6 +46,17 @@ switch to the new dashboard by selecting preset `0`.
 GPU monitoring still requires the Libre Hardware Monitor build. Native Windows/LHM
 testing of these changes is pending.
 
+Dashboard refinements: menu, preset, core-view and refresh controls plus the clock and battery
+now live on their own row at the very top. CPU and GPU clock and temperature sit in the upper
+right of their boxes, and the CPU and GPU boxes split the row 50/50 to line up with memory and
+disk. The CPU core list can be set to auto, show or hide (`x`, `cpu_core_view`). The disk panel
+shows read/write graphs per drive; `v` / `shift + v` rotates through "All" and each drive. The
+memory box has per-item toggles and five styles (`mem_view`: default, tall, block, bar, combined).
+When no sensor is available from Libre Hardware Monitor, GPU clock (Intel IGCL) and CPU/GPU
+temperature and CPU clock (Windows performance counters and thermal zones) are used instead.
+The build script now builds against LibreHardwareMonitorLib 0.9.6, which no longer triggers a
+Windows Defender warning for the old WinRing0 driver.
+
 ##### 12 October 2025
 
 Release v1.0.5
@@ -146,6 +157,9 @@ A recommended terminal if you're not running Windows 11 (Where it's included by 
 * UI menu for changing all config file options.
 * Auto scaling graph for network usage.
 * Shows IO activity and speeds for disks
+* Dedicated GPU panel and custom row/column dashboard layouts
+* Per-drive disk read/write graphs, switch drives with `v`
+* Memory box styles (`mem_view`) and per-item toggles
 * Battery meter
 * Selectable symbols for the graphs
 * Custom presets
@@ -299,6 +313,9 @@ To run an `-LHM` build inside an existing (non-elevated) terminal such as the VS
 
 GPU clock and temperature for Intel Arc/Xe graphics are read through the Intel driver (`ControlLib.dll`), so no extra
 download is needed for them.
+
+LibreHardwareMonitor 0.9.5 and later use the PawnIO driver for CPU sensor access (`winget install PawnIO` installs it).
+Without it some CPU sensors may be missing; CPU clock and temperature then fall back to the Windows counters.
 
 ### Manual build
 

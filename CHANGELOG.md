@@ -1,10 +1,16 @@
 ## Unreleased
 
-- `build.ps1` now builds the LibreHardwareMonitor wrapper against LibreHardwareMonitorLib 0.9.6 (PawnIO driver) so Windows Defender no longer flags the WinRing0 driver.
-
-- New `mem_fine_blocks` option: draw the `combined` memory graph with eighth-block characters for smoother edges (needs a font that has them).
-
-- New `mem_view` option (Options menu) to make memory graphs easier to read: `default`, `tall` (no separators, taller graphs), `block` (solid block graphs), `bar` (solid bar above each history graph) and `combined` (one stacked used/cached graph with a legend).
+* Added: Clock and battery moved onto the title bar row, clock at the far right with the battery just to its left.
+* Changed: CPU and GPU boxes split their row 50/50 (minimum width of each is now 50) so they line up with the mem/disk row.
+* Removed: The duplicate overall cpu temperature in the cpu meter row, it is only shown in the cpu title.
+* Added: Compact startup screen with a one line title for terminals smaller than 22 rows or 50 columns.
+* Fixed: Ctrl+C now quits the app.
+* Fixed: The "Terminal size too small" screen highlighted width and height with each other's limits.
+* Changed: Graph "block" symbols no longer use the quadrant characters that some fonts do not have.
+* Changed: Spare rows in the memory box are handed to the first items as extra graph rows, and in bar view the page file is drawn like the other items (`Page+Virt:`).
+* Changed: `build.ps1` now builds the LibreHardwareMonitor wrapper against LibreHardwareMonitorLib 0.9.6 (PawnIO driver) so Windows Defender no longer flags the WinRing0 driver.
+* Added: `mem_fine_blocks` option: draw the `combined` memory graph with eighth-block characters for smoother edges (needs a font that has them).
+* Added: `mem_view` option (Options menu) to make memory graphs easier to read: `default`, `tall` (no separators, taller graphs), `block` (solid block graphs), `bar` (solid bar above each history graph) and `combined` (one stacked used/cached graph with a legend).
 * Changed: Spare terminal height is now split 4:3:2 between the cpu/gpu row, the net row and other rows (mem/disk) instead of equally.
 * Fixed: Cpu clock and temperature missing on processors Libre Hardware Monitor cannot read. The clock falls back to the Windows performance counters and the temperature to the ACPI thermal zone.
 * Changed: menu, preset, cpu cores and refresh interval controls moved to their own title bar row at the very top (rows layout). The layout needs one extra row of terminal height.
