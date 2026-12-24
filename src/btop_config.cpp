@@ -80,6 +80,8 @@ namespace Config {
 
 		{"graph_symbol_cpu", 	"# Graph symbol to use for graphs in cpu box, \"default\", \"braille\", \"block\" or \"tty\"."},
 		{"graph_symbol_gpu", 	"# Graph symbol for the GPU box: default, braille, block or tty."},
+
+		{"graph_symbol_disk", 	"# Graph symbol for the disk read/write graphs: default, braille, block or tty."},
 		{"row_layout", 			"#* Use the custom row/column layout instead of legacy positioning options."},
 		{"layout_rows", 			"#* Custom layout: commas separate columns, slashes separate rows. Proc is a separate right sidebar.\n"
 								"#* Available panels: cpu gpu mem disk net. Hidden panels collapse; toggled panels not listed are appended."},
@@ -221,6 +223,7 @@ namespace Config {
 		{"presets", "cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty"},
 		{"graph_symbol_cpu", "default"},
 		{"graph_symbol_gpu", "default"},
+		{"graph_symbol_disk", "default"},
 		{"graph_symbol_mem", "default"},
 		{"graph_symbol_net", "default"},
 		{"graph_symbol_proc", "default"},

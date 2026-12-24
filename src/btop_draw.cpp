@@ -858,7 +858,7 @@ namespace Disk {
 				const uint64_t total_read, const uint64_t total_write, const bool force, const bool data_same) {
 			if (rw < 6 or rh < 2 or rd.empty() or wr.empty()) return "";
 			string out;
-			const string symbol = Config::getB("tty_mode") ? "tty" : Config::getS("graph_symbol_net");
+			const string symbol = Config::getB("tty_mode") ? "tty" : Config::getS("graph_symbol_disk");
 			const bool details = rh >= 4 and rw >= 34;
 			const int b_height = rh >= 9 ? 9 : rh;
 			//? Just wide enough for "▼ 999 Byte/s" (or "▼ Total: 999 GiB" when the Top/Total lines are shown), plus the borders and a little air
@@ -1232,9 +1232,38 @@ namespace Mem {
 			const bool show_used = Config::getB("mem_show_used"), show_cached = Config::getB("mem_show_cached");
 			const bool fine_blocks = Config::getB("mem_fine_blocks");
 			static const array<string, 9> eighths = { " ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" };
+			//? "block" draws half/eighth blocks with a background colour for the cached part, other symbols use the graph symbol tables
+			const string sym = (graph_symbol == "default" ? Config::getS("graph_symbol") : graph_symbol);
+			const bool halves = (sym == "block");
+			const auto& table = Symbols::graph_symbols.at(sym + "_up");
 			for (int row = 0; row < g_rows; row++) {
 				string line = Mv::to(y + 1 + cy + row, x + 1);
 				string cur_fg, cur_bg;
+				if (not halves) {
+					const int base = (g_rows - 1 - row) * 4;
+					string last_fg;
+					for (int col = 0; col < g_cols; col++) {
+						int ft[2], fu[2];
+						for (int k = 0; k < 2; k++) {
+							const int idx = (int)hu.size() - 2 * g_cols + 2 * col + k;
+							long long u = 0, c = 0;
+							if (idx >= 0 and idx < (int)hu.size()) {
+								u = show_used ? hu[idx] : 0;
+								c = (show_cached and idx < (int)hc.size()) ? hc[idx] : 0;
+								c = max(0LL, min(c, 100 - u));
+							}
+							fu[k] = max(0, min(4, (int)round(u / 100.0 * g_rows * 4) - base));
+							ft[k] = max(0, min(4, (int)round((u + c) / 100.0 * g_rows * 4) - base));
+						}
+						const string& glyph = table.at(ft[0] * 5 + ft[1]);
+						const int used_part = fu[0] + fu[1], total_part = ft[0] + ft[1];
+						const string& fg = (used_part * 2 >= total_part ? col_used : col_cached);
+						if (total_part > 0 and fg != last_fg) { line += fg; last_fg = fg; }
+						line += glyph;
+					}
+					out += line + Fx::reset;
+					continue;
+				}
 				for (int col = 0; col < g_cols; col++) {
 					const int idx = (int)hu.size() - g_cols + col;
 					long long u = 0, c = 0;
