@@ -168,6 +168,20 @@ namespace Mem {
 	string draw(const mem_info& mem, const bool force_redraw=false, const bool data_same=false);
 }
 
+namespace Gpu {
+	extern string box;
+	extern int x, y, width, height;
+	extern bool shown, redraw;
+	string draw(const Cpu::cpu_info& cpu, const Mem::mem_info& mem, bool force_redraw=false, bool data_same=false);
+}
+
+namespace Disk {
+	extern string box;
+	extern int x, y, width, height;
+	extern bool shown, redraw;
+	string draw(const Mem::mem_info& mem, bool force_redraw=false, bool data_same=false);
+}
+
 namespace Net {
 	extern string box;
 	extern int x, y, width, height, min_width, min_height;

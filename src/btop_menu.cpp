@@ -35,6 +35,7 @@ tab-size = 4
 #include <btop_menu.hpp>
 #include <btop_tools.hpp>
 #include <btop_config.hpp>
+#include <btop_layout.hpp>
 #include <btop_theme.hpp>
 #include <btop_draw.hpp>
 #include <btop_shared.hpp>
@@ -115,7 +116,9 @@ namespace Menu {
 		{"2", "Toggle MEM box."},
 		{"3", "Toggle NET box."},
 		{"4", "Toggle PROC box."},
-		{"d", "Toggle disks view in MEM box."},
+		{"5", "Toggle GPU box."},
+		{"6", "Toggle DISK box."},
+		{"d", "Toggle disk panel (legacy: disks in MEM)."},
 		{"F2, o", "Shows options."},
 		{"F1, h", "Shows this window."},
 		{"q, ctrl + c", "Quits program."},
@@ -200,46 +203,6 @@ namespace Menu {
 				"",
 				"A restart is needed for this option to",
 				"take effect."},
-			{"show_gpu",
-				"Also show gpu stats in cpu and mem box.",
-				"",
-				"Only works if Libre Hardware Monitor",
-				"is also enabled."},
-			{"selected_gpu",
-				"Which GPU to display if multiple is present.",
-				"",
-				"Select GPU from list of detected devices.",
-				"Defaults to \"Auto\" for first detected",
-				"device."},
-			{"gpu_mem_override",
-				"Manually set the GPU total memory shown.",
-				"",
-				"For use when not correctly detected.",
-				"Value in MiB.",
-				"Example: \"1024\" for 1 GiB."},
-			{"presets",
-				"Define presets for the layout of the boxes.",
-				"",
-				"Preset 0 is always all boxes shown with",
-				"default settings.",
-				"Max 9 presets.",
-				"",
-				"Format: \"box_name:P:G,box_name:P:G\"",
-				"P=(0 or 1) for alternate positions.",
-				"G=graph symbol to use for box.",
-				"",
-				"Use withespace \" \" as separator between",
-				"different presets.",
-				"",
-				"Example:",
-				"\"mem:0:tty,proc:1:default cpu:0:braille\""},
-			{"shown_boxes",
-				"Manually set which boxes to show.",
-				"",
-				"Available values are \"cpu mem net proc\".",
-				"Separate values with whitespace.",
-				"",
-				"Toggle between presets with key \"p\"."},
 			{"update_ms",
 				"Update time in milliseconds.",
 				"",
@@ -595,6 +558,69 @@ namespace Menu {
 				" ",
 				"Will show percentage of total memory",
 				"if False."},
+		},
+		{
+			{"show_gpu",
+				"Enable statistics in the GPU box.",
+				"",
+				"Only works if Libre Hardware Monitor",
+				"is also enabled."},
+			{"selected_gpu",
+				"Which GPU to display if multiple is present.",
+				"",
+				"Select GPU from list of detected devices.",
+				"Defaults to \"Auto\" for first detected",
+				"device."},
+			{"gpu_mem_override",
+				"Manually set the GPU total memory shown.",
+				"",
+				"For use when not correctly detected.",
+				"Value in MiB.",
+				"Example: \"1024\" for 1 GiB."},
+			{"graph_symbol_gpu",
+				"Graph symbol for the GPU load history.",
+				"",
+				"\"default\", \"braille\", \"block\" or \"tty\"."},
+		},
+		{
+			{"row_layout",
+				"Enable custom row/column positioning.",
+				"",
+				"GPU or DISK panels also enable this mode.",
+				"Legacy CPU/memory/process positioning",
+				"options only apply outside row mode.",
+				"Processes occupy a full-height sidebar",
+				"on the right in row mode."},
+			{"layout_rows",
+				"Create a custom layout. Enter to edit.",
+				"",
+				"Separate columns with commas and rows",
+				"with slashes. Each box can appear once.",
+				"Available: cpu gpu mem disk net.",
+				"",
+				"Example: cpu,gpu/mem,disk/net",
+				"CPU + GPU above memory + disk above net.",
+				"",
+				"Hidden boxes collapse automatically.",
+				"Boxes toggled on but not listed are",
+				"appended as new rows. Editing enables",
+				"row mode. Key 4 toggles the proc sidebar."},
+			{"shown_boxes",
+				"Choose visible panels, separated by spaces.",
+				"",
+				"Available: cpu gpu mem disk net proc.",
+				"Keys 1-6 toggle panels outside this menu.",
+				"Proc is hidden by default."},
+			{"presets",
+				"Save custom layouts for cycling with p.",
+				"",
+				"Enter row layouts separated by spaces:",
+				"cpu,gpu/mem,disk/net cpu/net",
+				"",
+				"Up to 9 presets. Preset 0 is the default",
+				"dashboard, with processes hidden.",
+				"",
+				"Legacy box:P:G presets are also accepted."},
 		}
 	};
 
@@ -1010,6 +1036,7 @@ namespace Menu {
 	}
 
 	int optionsMenu(const string& key) {
+		Config::unlock();
 		enum Predispositions { isBool, isInt, isString, is2D, isBrowseable, isEditable};
 		static int y = 0, x = 0, height = 0, page = 0, pages = 0, selected = 0, select_max = 0, item_height = 0, selected_cat = 0, max_items = 0, last_sel = 0;
 		static bool editing = false;
@@ -1024,6 +1051,7 @@ namespace Menu {
 			{"services_sorting", std::cref(Proc::sort_vector_service)},
 			{"graph_symbol", std::cref(Config::valid_graph_symbols)},
 			{"graph_symbol_cpu", std::cref(Config::valid_graph_symbols_def)},
+			{"graph_symbol_gpu", std::cref(Config::valid_graph_symbols_def)},
 			{"graph_symbol_mem", std::cref(Config::valid_graph_symbols_def)},
 			{"graph_symbol_net", std::cref(Config::valid_graph_symbols_def)},
 			{"graph_symbol_proc", std::cref(Config::valid_graph_symbols_def)},
@@ -1081,19 +1109,37 @@ namespace Menu {
 			else if (key == "enter") {
 				const auto& option = categories[selected_cat][item_height * page + selected][0];
 				if (selPred.test(isString) and Config::stringValid(option, editor.text)) {
-					Config::set(option, editor.text);
-					if (option == "custom_cpu_name") screen_redraw = true;
-					else if (is_in(option, "shown_boxes", "presets")) {
-						screen_redraw = true;
-						Config::current_preset = -1;
+					bool fits = true;
+					if (is_in(option, "layout_rows", "shown_boxes")) {
+						const auto& boxes = option == "shown_boxes" ? editor.text : Config::getS("shown_boxes");
+						const bool rows_enabled = option == "layout_rows" or Config::getB("row_layout")
+							or s_contains(boxes, "gpu") or s_contains(boxes, "disk");
+						const auto size = rows_enabled
+							? Layout::min_size(Layout::visible(Layout::parse(option == "layout_rows" ? editor.text : Config::getS("layout_rows")), boxes), s_contains(boxes, "proc"))
+							: Term::get_min_size(boxes);
+						fits = Term::width >= size[0] and Term::height >= size[1];
 					}
-					else if (option == "clock_format") {
-						Draw::update_clock(true);
-						screen_redraw = true;
+					if (not fits) {
+						warnings = "Terminal too small for this layout.";
+						Config::check_boxes(Config::getS("shown_boxes"));
+					}
+					else {
+						Config::set(option, editor.text);
+						if (option == "layout_rows") Config::set("row_layout", true);
+						if (option == "custom_cpu_name") screen_redraw = true;
+						else if (is_in(option, "shown_boxes", "presets", "layout_rows")) {
+							screen_redraw = true;
+							Config::current_preset = -1;
+						}
+						else if (option == "clock_format") {
+							Draw::update_clock(true);
+							screen_redraw = true;
+						}
 					}
 				}
 				else if (selPred.test(isInt) and Config::intValid(option, editor.text)) {
 					Config::set(option, stoi(editor.text));
+					if (option == "gpu_mem_override") recollect = true;
 				}
 				else
 					warnings = Config::validError;
@@ -1159,7 +1205,7 @@ namespace Menu {
 			if (--selected_cat < 0) selected_cat = (int)categories.size() - 1;
 			page = selected = 0;
 		}
-		else if (is_in(key, "1", "2", "3", "4", "5") or key.starts_with("select_cat_")) {
+		else if (is_in(key, "1", "2", "3", "4", "5", "6", "7") or key.starts_with("select_cat_")) {
 			selected_cat = key.back() - '0' - 1;
 			page = selected = 0;
 		}
@@ -1171,14 +1217,23 @@ namespace Menu {
 				if (key == "right" or (vim_keys and key == "l")) value += mod;
 				else value -= mod;
 
-				if (Config::intValid(option, to_string(value)))
+				if (Config::intValid(option, to_string(value))) {
 					Config::set(option, static_cast<int>(value));
+					if (option == "gpu_mem_override") recollect = true;
+				}
 				else {
 					warnings = Config::validError;
 				}
 			}
 			else if (selPred.test(isBool)) {
 				Config::flip(option);
+				if (option == "row_layout") {
+					const auto size = Term::get_min_size(Config::getS("shown_boxes"));
+					if (Term::width < size[0] or Term::height < size[1]) {
+						Config::flip(option);
+						warnings = "Terminal too small for this layout.";
+					}
+				}
 				screen_redraw = true;
 				if (option == "truecolor") {
 					theme_refresh = true;
@@ -1211,7 +1266,7 @@ namespace Menu {
 					Logger::set(optList.at(i));
 					Logger::info("Logger set to " + optList.at(i));
 				}
-				else if (is_in(option, "proc_sorting", "services_sorting", "cpu_sensor") or option.starts_with("graph_symbol") or option.starts_with("cpu_graph_"))
+				else if (is_in(option, "proc_sorting", "services_sorting", "cpu_sensor", "selected_gpu") or option.starts_with("graph_symbol") or option.starts_with("cpu_graph_"))
 					screen_redraw = true;
 			}
 			else
@@ -1235,9 +1290,9 @@ namespace Menu {
 			}
 
 			//? Get variable properties for currently selected option
-			if (selPred.none() or last_sel != (selected_cat << 8) + selected) {
+			if (selPred.none() or last_sel != (selected_cat << 16) + (page << 8) + selected) {
 				selPred.reset();
-				last_sel = (selected_cat << 8) + selected;
+				last_sel = (selected_cat << 16) + (page << 8) + selected;
 				const auto& selOption = categories[selected_cat][item_height * page + selected][0];
 				if (Config::ints.contains(selOption))
 					selPred.set(isInt);
@@ -1256,14 +1311,12 @@ namespace Menu {
 			}
 
 			//? Category buttons
-			out += Mv::to(y+7, x+4);
-			for (int i = 0; const auto& m : {"general", "cpu", "mem", "net", "proc"}) {
-				out += Fx::b + (i == selected_cat
+			for (int i = 0; const auto& m : {"general", "cpu", "mem", "net", "proc", "gpu", "layouts"}) {
+				out += Mv::to(y+7, x+2 + 10*i) + Fx::b + (i == selected_cat
 						? Theme::c("hi_fg") + '[' + Theme::c("title") + m + Theme::c("hi_fg") + ']'
-						: Theme::c("hi_fg") + to_string(i + 1) + Theme::c("title") + m + ' ')
-					+ Mv::r(10);
+						: Theme::c("hi_fg") + to_string(i + 1) + Theme::c("title") + m + ' ');
 				if (string button_name = "select_cat_" + to_string(i + 1); not editing and not mouse_mappings.contains(button_name))
-					mouse_mappings[button_name] = {y+6, x+2 + 15*i, 3, 15};
+					mouse_mappings[button_name] = {y+6, x+1 + 10*i, 3, 10};
 				i++;
 			}
 			if (pages > 1) {

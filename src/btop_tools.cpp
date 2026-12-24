@@ -40,6 +40,7 @@ tab-size = 4
 #include <btop_shared.hpp>
 #include <btop_tools.hpp>
 #include <btop_config.hpp>
+#include <btop_layout.hpp>
 
 using std::string_view, std::max, std::floor, std::to_string, std::cin, std::cout, std::flush, robin_hood::unordered_flat_map;
 namespace fs = std::filesystem;
@@ -72,6 +73,10 @@ namespace Term {
 	}
 
 	auto get_min_size(const string& boxes) -> array<int, 2> {
+		if (Config::getB("row_layout") or boxes.find("gpu") != string::npos or boxes.find("disk") != string::npos) {
+			const auto rows = Layout::visible(Layout::parse(Config::getS("layout_rows")), boxes);
+			return Layout::min_size(rows, boxes.find("proc") != string::npos);
+		}
 		const bool cpu = boxes.find("cpu") != string::npos;
 		const bool mem = boxes.find("mem") != string::npos;
 		const bool net = boxes.find("net") != string::npos;

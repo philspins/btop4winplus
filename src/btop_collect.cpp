@@ -174,6 +174,7 @@ namespace Shared {
 
 namespace Mem {
 	uint64_t old_systime;
+	extern mem_info current_mem;
 
 	int64_t get_totalMem();
 }
@@ -458,9 +459,6 @@ namespace Cpu {
 				}
 				if (auto it = rng::find(available_fields, "gpu"s); it != available_fields.end()) {
 					available_fields.erase(it);
-				}
-				else {
-					available_fields.push_back("gpu");
 				}
 
 				has_gpu = not has_gpu;
@@ -1008,7 +1006,7 @@ namespace Shared {
 		Cpu::core_old_idles.insert(Cpu::core_old_idles.begin(), Shared::coreCount, 0);
 		Cpu::collect();
 		for (auto& [field, vec] : Cpu::current_cpu.cpu_percent) {
-			if (not vec.empty()) Cpu::available_fields.push_back(field);
+			if (field != "gpu" and not vec.empty()) Cpu::available_fields.push_back(field);
 		}
 		Cpu::cpuName = Cpu::get_cpuName();
 
@@ -1247,13 +1245,17 @@ namespace Cpu {
 					gpu_name = trim(gpu_name);
 					
 					Cpu::redraw = true;
+					Gpu::redraw = true;
+					Mem::current_mem.stats.at("gpu_total") = 0;
+					Mem::current_mem.percent.at("gpu_used").clear();
+					Mem::current_mem.percent.at("gpu_free").clear();
 				}
 				const auto& gpu = OHMRrawStats.GPUS.contains(current_gpu) ? OHMRrawStats.GPUS.at(current_gpu) : OHMRrawStats.GPUS.at(Config::available_gpus.at(1));
 				gpu_clock = gpu.clock_mhz;
 				cpu.gpu_temp.push_back(gpu.temp);
 				if (cpu.gpu_temp.size() > 40) cpu.gpu_temp.pop_front();
 				cpu.cpu_percent.at("gpu").push_back(gpu.usage);
-				while (cmp_greater(cpu.cpu_percent.at("gpu").size(), width * 2)) cpu.cpu_percent.at("gpu").pop_front();
+				while (cmp_greater(cpu.cpu_percent.at("gpu").size(), max(1, Gpu::width) * 2)) cpu.cpu_percent.at("gpu").pop_front();
 			}
 		}
 		else {
@@ -1319,7 +1321,7 @@ namespace Cpu {
 		cpu.cpu_percent.at("total").push_back(clamp(cpu_total / Shared::coreCount, 0ll, 100ll));
 
 		//? Reduce size if there are more values than needed for graph
-		while (cmp_greater(cpu.cpu_percent.at("total").size(), width * 2)) cpu.cpu_percent.at("total").pop_front();
+		while (cmp_greater(cpu.cpu_percent.at("total").size(), max(1, width) * 2)) cpu.cpu_percent.at("total").pop_front();
 
 		//? Populate cpu.cpu_percent with all fields from stat
 		for (int ii = 0; const auto& val : times) {
@@ -1327,7 +1329,7 @@ namespace Cpu {
 			cpu_old.at(time_names.at(ii)) = val;
 
 			//? Reduce size if there are more values than needed for graph
-			while (cmp_greater(cpu.cpu_percent.at(time_names.at(ii)).size(), width * 2)) cpu.cpu_percent.at(time_names.at(ii)).pop_front();
+			while (cmp_greater(cpu.cpu_percent.at(time_names.at(ii)).size(), max(1, width) * 2)) cpu.cpu_percent.at(time_names.at(ii)).pop_front();
 			ii++;
 		}
 
@@ -1362,24 +1364,13 @@ namespace Mem {
 		if (Runner::stopping or (no_update and not current_mem.percent.at("used").empty())) return current_mem;
 		
 		auto& show_swap = Config::getB("show_page");
-		auto& show_disks = Config::getB("show_disks");
+		const bool show_disks = Config::getB("show_disks") or Disk::shown;
 		auto& mem = current_mem;
 
-		if (Cpu::has_OHMR and Cpu::has_gpu and Config::getB("show_gpu")) {
+		if (Gpu::shown and Cpu::has_OHMR and Cpu::has_gpu and Config::getB("show_gpu")) {
 			std::lock_guard lck(Cpu::OHMRmutex);
-			if (not Cpu::shown) {
-				Cpu::OHMR_trigger();
-				if (Cpu::current_gpu != Config::getS("selected_gpu")) {
-					Cpu::current_gpu = Config::getS("selected_gpu");
-					if (Cpu::current_gpu != "Auto" and not Cpu::OHMRrawStats.GPUS.contains(Cpu::current_gpu)) {
-						Cpu::current_gpu = "Auto";
-						Config::set("selected_gpu", Cpu::current_gpu);
-					}
-					redraw = true;
-				}
-			}
 			const auto& gpu = Cpu::OHMRrawStats.GPUS.contains(Cpu::current_gpu) ? Cpu::OHMRrawStats.GPUS.at(Cpu::current_gpu) : Cpu::OHMRrawStats.GPUS.at(Config::available_gpus.at(1));
-			const uint64_t conf_gpu_total = (int64_t)Config::getI("gpu_mem_override") << 20;
+			const uint64_t conf_gpu_total = (uint64_t)max(0, Config::getI("gpu_mem_override")) << 20;
 			if (conf_gpu_total > 0 and conf_gpu_total > gpu.mem_used) {
 				mem.stats.at("gpu_total") = conf_gpu_total;
 			}
@@ -1387,14 +1378,15 @@ namespace Mem {
 				if (mem.stats.at("gpu_total") < gpu.mem_used) mem.stats.at("gpu_total") = gpu.mem_used;
 			}
 			else {
-				mem.stats.at("gpu_total") = gpu.mem_total;
+				mem.stats.at("gpu_total") = max(gpu.mem_total, gpu.mem_used);
 			}
 			mem.stats.at("gpu_used") = gpu.mem_used;
 			mem.stats.at("gpu_free") = mem.stats.at("gpu_total") - mem.stats.at("gpu_used");
 			cpu_gpu = gpu.cpu_gpu;
 			for (const auto name : { "gpu_used", "gpu_free" }) {
-				mem.percent.at(name).push_back(round((double)mem.stats.at(name) * 100 / mem.stats.at("gpu_total")));
-				while (cmp_greater(mem.percent.at(name).size(), width * 2)) mem.percent.at(name).pop_front();
+				mem.percent.at(name).push_back(mem.stats.at("gpu_total") == 0 ? 0
+					: round((double)mem.stats.at(name) * 100 / mem.stats.at("gpu_total")));
+				while (cmp_greater(mem.percent.at(name).size(), max(1, Gpu::width) * 2)) mem.percent.at(name).pop_front();
 			}
 		}
 
@@ -1427,14 +1419,14 @@ namespace Mem {
 		//? Calculate percentages
 		for (const string name : { "used", "available", "cached", "commit"}) {
 			mem.percent.at(name).push_back(round((double)mem.stats.at(name) * 100 / (name == "commit" ? totalCommit : totalMem)));
-			while (cmp_greater(mem.percent.at(name).size(), width * 2)) mem.percent.at(name).pop_front();
+			while (cmp_greater(mem.percent.at(name).size(), max(1, width) * 2)) mem.percent.at(name).pop_front();
 		}
 		
 
 		if (show_swap and mem.stats.at("page_total") > 0) {
 			for (const auto name : {"page_used", "page_free"}) {
 				mem.percent.at(name).push_back(round((double)mem.stats.at(name) * 100 / mem.stats.at("page_total")));
-				while (cmp_greater(mem.percent.at(name).size(), width * 2)) mem.percent.at(name).pop_front();
+				while (cmp_greater(mem.percent.at(name).size(), max(1, width) * 2)) mem.percent.at(name).pop_front();
 			}
 			has_swap = true;
 		}
@@ -1529,7 +1521,7 @@ namespace Mem {
 								else
 									disk.io_read.push_back(max((int64_t)0, (diskperf.BytesRead.QuadPart - disk.old_io.at(0))));
 								disk.old_io.at(0) = diskperf.BytesRead.QuadPart;
-								while (cmp_greater(disk.io_read.size(), width * 2)) disk.io_read.pop_front();
+								while (cmp_greater(disk.io_read.size(), max({1, width, Disk::width}) * 2)) disk.io_read.pop_front();
 
 								//? Write
 								if (disk.io_write.empty())
@@ -1537,7 +1529,7 @@ namespace Mem {
 								else
 									disk.io_write.push_back(max((int64_t)0, (diskperf.BytesWritten.QuadPart - disk.old_io.at(1))));
 								disk.old_io.at(1) = diskperf.BytesWritten.QuadPart;
-								while (cmp_greater(disk.io_write.size(), width * 2)) disk.io_write.pop_front();
+								while (cmp_greater(disk.io_write.size(), max({1, width, Disk::width}) * 2)) disk.io_write.pop_front();
 
 								//? IO%
 								int64_t io_time = diskperf.ReadTime.QuadPart + diskperf.WriteTime.QuadPart;
@@ -1546,7 +1538,7 @@ namespace Mem {
 								else
 									disk.io_activity.push_back(clamp((long)round((double)(io_time - disk.old_io.at(2)) / 1000 / (systime - old_systime)), 0l, 100l));
 								disk.old_io.at(2) = io_time;
-								while (cmp_greater(disk.io_activity.size(), width * 2)) disk.io_activity.pop_front();
+								while (cmp_greater(disk.io_activity.size(), max({1, width, Disk::width}) * 2)) disk.io_activity.pop_front();
 							}
 							
 							//! DeviceIoControl fail

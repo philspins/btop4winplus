@@ -207,10 +207,10 @@ namespace Input {
 					Menu::show(Menu::Menus::Options);
 					return;
 				}
-				else if (is_in(key, "1", "2", "3", "4")) {
+				else if (is_in(key, "1", "2", "3", "4", "5", "6")) {
 					atomic_wait(Runner::active);
 					Config::current_preset = -1;
-					static const array<string, 4> boxes = {"cpu", "mem", "net", "proc"};
+					static const array<string, 6> boxes = {"cpu", "mem", "net", "proc", "gpu", "disk"};
 					Config::toggle_box(boxes.at(std::stoi(key) - 1));
 					Draw::calcSizes();
 					Runner::run("all", false, true);
@@ -455,6 +455,12 @@ namespace Input {
 				}
 			}
 
+			if (Disk::shown and key == "i") {
+				Config::flip("io_mode");
+				Runner::run("all", true, true);
+				return;
+			}
+
 			//? Input actions for mem box
 			if (Mem::shown) {
 				bool keep_going = false;
@@ -465,14 +471,17 @@ namespace Input {
 					Config::flip("io_mode");
 				}
 				else if (key == "d") {
-					Config::flip("show_disks");
+					if (Config::getB("row_layout") or Gpu::shown or Disk::shown)
+						Config::toggle_box("disk");
+					else
+						Config::flip("show_disks");
 					no_update = false;
 					Draw::calcSizes();
 				}
 				else keep_going = true;
 
 				if (not keep_going) {
-					Runner::run("mem", no_update, redraw);
+					Runner::run("all", no_update, redraw);
 					return;
 				}
 			}

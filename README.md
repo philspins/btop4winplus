@@ -28,6 +28,24 @@
 
 ## News
 
+##### 24 December 2026
+
+Added a dedicated GPU panel with load history and a right-hand summary of clock speed,
+temperature, load, and **VRAM** usage. GPU memory is no longer displayed in the memory
+panel, and GPU monitoring settings now have their own options tab.
+
+The default dashboard (preset `0`) places CPU and GPU on the top row, memory and a
+separate disk panel on row 2, and network on row 3. Processes are hidden by default;
+press `4` to toggle a full-height process sidebar on the right. Keys `5` and `6`
+toggle the GPU and disk panels.
+
+Added a **Layouts** options tab for creating persistent custom row-and-column layouts
+and saving presets. Legacy presets remain supported. Existing configurations can
+switch to the new dashboard by selecting preset `0`.
+
+GPU monitoring still requires the Libre Hardware Monitor build. Native Windows/LHM
+testing of these changes is pending.
+
 ##### 12 October 2025
 
 Release v1.0.5
@@ -190,6 +208,31 @@ Also needs a UTF8 locale and a font that covers:
 
 #### Options-menu
 
+GPU monitoring settings are grouped under the GPU tab (press `6` in the options menu).
+The GPU panel shows load history and a right-hand summary of clock, temperature, load,
+and **VRAM** usage. GPU monitoring still requires the Libre Hardware Monitor build.
+
+The default dashboard (preset `0`) places CPU and GPU on row 1, memory and disk on
+row 2, and network on row 3. Processes are hidden by default; press `4` to toggle
+a full-height right sidebar. Keys `5` and `6` toggle GPU and disk respectively
+(`1`/`2`/`3` still toggle CPU/memory/network).
+
+Use the **layouts** tab (`7` in options) to create a custom row-and-column layout.
+Edit `layout_rows`: commas separate columns and `/` separates rows, for example
+`cpu,gpu/mem,disk/net` or `gpu,cpu/net/mem,disk`. Changes are saved to the configuration.
+Use `shown_boxes` to choose visible panels; hidden panels collapse and newly enabled
+panels absent from the layout are appended as rows. `proc` is always a separate
+right sidebar in row mode, not a row entry.
+
+To save multiple layouts, edit `presets` in the layouts tab and separate layouts
+with spaces, for example `cpu,gpu/mem,disk/net cpu/net`. Press `p`/`P` outside the menu
+to cycle them. Legacy `box:P:G` presets remain supported; their positioning options
+apply with `row_layout = False` and the GPU/disk panels hidden. Existing configurations
+retain their `shown_boxes`; select preset `0` to switch to the new dashboard.
+
+The dashboard requires at least 100 columns by 24 rows, or 144 columns with processes.
+Custom layouts calculate their minimum terminal size from the selected panels.
+
 ![Screenshot 4](Img/options-menu.png)
 
 #### Help-menu
@@ -241,6 +284,9 @@ Also needs a UTF8 locale and a font that covers:
 
     * 4. Build solution.
 
+The platform-independent layout checks can be run with
+`g++ -std=c++20 -Isrc tests/layout_test.cpp -o layout_test` followed by `./layout_test`.
+
 ## Configurability
 
 All options changeable from within UI.
@@ -265,11 +311,16 @@ truecolor = True
 #* Will force 16-color mode and TTY theme, set all graph symbols to "tty" and swap out other non tty friendly symbols.
 force_tty = False
 
-#* Define presets for the layout of the boxes. Preset 0 is always all boxes shown with default settings. Max 9 presets.
+#* Define up to 9 layout presets. Preset 0 is the CPU/GPU dashboard (processes hidden).
+#* Row format: commas separate columns, slashes separate rows.
 #* Format: "box_name:P:G,box_name:P:G" P=(0 or 1) for alternate positions, G=graph symbol to use for box.
 #* Use withespace " " as separator between different presets.
 #* Example: "cpu:0:default,mem:0:tty,proc:1:default cpu:0:braille,proc:0:tty"
 presets = "cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty"
+
+row_layout = True
+layout_rows = "cpu,gpu/mem,disk/net"
+graph_symbol_gpu = "default"
 
 #* Set to True to enable "h,j,k,l,g,G" keys for directional control in lists.
 #* Conflicting keys for h:"help" and k:"kill" is accessible while holding shift.
@@ -279,7 +330,7 @@ vim_keys = False
 #* Needs the btop modified fork (https://github.com/aristocratos/openhardwaremonitor) installed in OHMR folder where btop is installed.
 enable_ohmr = True
 
-#* Also show gpu stats in cpu and mem box. Needs Open Hardware Monitor Report enabled.
+#* Enable statistics in the GPU box. Needs Libre Hardware Monitor enabled.
 show_gpu = True
 
 #* Which GPU to display if multiple is detected.
@@ -307,8 +358,8 @@ graph_symbol_net = "default"
 # Graph symbol to use for graphs in cpu box, "default", "braille", "block" or "tty".
 graph_symbol_proc = "default"
 
-#* Manually set which boxes to show. Available values are "cpu mem net proc", separate values with whitespace.
-shown_boxes = "cpu mem net proc"
+#* Visible boxes: cpu gpu mem disk net proc, separated with whitespace.
+shown_boxes = "cpu gpu mem disk net"
 
 #* Update time in milliseconds, recommended 2000 ms or above for better sample times for graphs.
 update_ms = 1500
@@ -351,7 +402,7 @@ cpu_graph_upper = "total"
 
 #* Sets the CPU stat shown in lower half of the CPU graph, "total" is always available.
 #* Select from a list of detected attributes from the options menu.
-cpu_graph_lower = "gpu"
+cpu_graph_lower = "total"
 
 #* Toggles if the lower CPU graph should be inverted.
 cpu_invert_lower = True

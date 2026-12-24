@@ -152,7 +152,7 @@ void term_resize(bool force) {
 	}
 	else return;
 
-	static const array<string, 4> all_boxes = {"cpu", "mem", "net", "proc"};
+	static const array<string, 6> all_boxes = {"cpu", "mem", "net", "proc", "gpu", "disk"};
 	Global::resized = true;
 	if (Runner::active) Runner::stop();
 	Term::refresh();
@@ -177,7 +177,7 @@ void term_resize(bool force) {
 				auto key = Input::get();
 				if (key == "q")
 					clean_quit(0);
-				else if (is_in(key, "1", "2", "3", "4")) {
+				else if (is_in(key, "1", "2", "3", "4", "5", "6")) {
 					Config::current_preset = -1;
 					Config::toggle_box(all_boxes.at(std::stoi(key) - 1));
 					boxes = Config::getS("shown_boxes");
@@ -328,18 +328,22 @@ namespace Runner {
 
 			//* Run collection and draw functions for all boxes
 			try {
+				const bool draw_gpu = v_contains(conf.boxes, "gpu");
+				const bool draw_disk = v_contains(conf.boxes, "disk");
+				Cpu::cpu_info* cpu_data = nullptr;
 				//? CPU
-				if (v_contains(conf.boxes, "cpu")) {
+				if (v_contains(conf.boxes, "cpu") or draw_gpu) {
 					try {
 						if (Global::debug) debug_timer("cpu", collect_begin);
 
 						//? Start collect
-						Cpu::cpu_info cpu = Cpu::collect(conf.no_update);
+						cpu_data = &Cpu::collect(conf.no_update);
 
 						if (Global::debug) debug_timer("cpu", draw_begin);
 
 						//? Draw box
-						if (not pause_output) output += Cpu::draw(cpu, conf.force_redraw, conf.no_update);
+						if (not pause_output and v_contains(conf.boxes, "cpu"))
+							output += Cpu::draw(*cpu_data, conf.force_redraw, conf.no_update);
 
 						if (Global::debug) debug_timer("cpu", draw_done);
 					}
@@ -349,7 +353,7 @@ namespace Runner {
 				}
 
 				//? MEM
-				if (v_contains(conf.boxes, "mem")) {
+				if (v_contains(conf.boxes, "mem") or draw_gpu or draw_disk) {
 					try {
 						if (Global::debug) debug_timer("mem", collect_begin);
 
@@ -359,7 +363,11 @@ namespace Runner {
 						if (Global::debug) debug_timer("mem", draw_begin);
 
 						//? Draw box
-						if (not pause_output) output += Mem::draw(mem, conf.force_redraw, conf.no_update);
+						if (not pause_output) {
+							if (v_contains(conf.boxes, "mem")) output += Mem::draw(mem, conf.force_redraw, conf.no_update);
+							if (draw_gpu) output += Gpu::draw(*cpu_data, mem, conf.force_redraw, conf.no_update);
+							if (draw_disk) output += Disk::draw(mem, conf.force_redraw, conf.no_update);
+						}
 
 						if (Global::debug) debug_timer("mem", draw_done);
 					}
@@ -436,8 +444,10 @@ namespace Runner {
 						+ Mv::to(y+9, x) + Theme::c("hi_fg") + "2" + Theme::c("main_fg") + " | Show MEM box"
 						+ Mv::to(y+10, x) + Theme::c("hi_fg") + "3" + Theme::c("main_fg") + " | Show NET box"
 						+ Mv::to(y+11, x) + Theme::c("hi_fg") + "4" + Theme::c("main_fg") + " | Show PROC box"
-						+ Mv::to(y+12, x-2) + Theme::c("hi_fg") + "esc" + Theme::c("main_fg") + " | Show menu"
-						+ Mv::to(y+13, x) + Theme::c("hi_fg") + "q" + Theme::c("main_fg") + " | Quit";
+						+ Mv::to(y+12, x) + Theme::c("hi_fg") + "5" + Theme::c("main_fg") + " | Show GPU box"
+						+ Mv::to(y+13, x) + Theme::c("hi_fg") + "6" + Theme::c("main_fg") + " | Show DISK box"
+						+ Mv::to(y+14, x-2) + Theme::c("hi_fg") + "esc" + Theme::c("main_fg") + " | Show menu"
+						+ Mv::to(y+15, x) + Theme::c("hi_fg") + "q" + Theme::c("main_fg") + " | Quit";
 				}
 				output += empty_bg;
 			}
@@ -632,7 +642,7 @@ int main(int argc, char **argv) {
 	Draw::calcSizes();
 
 	//? Print out box outlines
-	cout << Term::sync_start << Cpu::box << Mem::box << Net::box << Proc::box << Term::sync_end << flush;
+	cout << Term::sync_start << Cpu::box << Gpu::box << Mem::box << Disk::box << Net::box << Proc::box << Term::sync_end << flush;
 
 
 	//? ------------------------------------------------ MAIN LOOP ----------------------------------------------------

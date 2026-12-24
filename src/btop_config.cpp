@@ -25,6 +25,7 @@ tab-size = 4
 #include <string_view>
 
 #include <btop_config.hpp>
+#include <btop_layout.hpp>
 #include <btop_shared.hpp>
 #include <btop_tools.hpp>
 
@@ -51,7 +52,8 @@ namespace Config {
 		{"force_tty", 			"#* Set to true to force tty mode regardless if a real tty has been detected or not.\n"
 								"#* Will force 16-color mode and TTY theme, set all graph symbols to \"tty\" and swap out other non tty friendly symbols."},
 
-		{"presets",				"#* Define presets for the layout of the boxes. Preset 0 is always all boxes shown with default settings. Max 9 presets.\n"
+		{"presets",				"#* Define up to 9 layout presets. Preset 0 is the CPU/GPU dashboard (processes hidden).\n"
+								"#* Row format: cpu,gpu/mem,disk/net (commas separate columns, slashes separate rows).\n"
 								"#* Format: \"box_name:P:G,box_name:P:G\" P=(0 or 1) for alternate positions, G=graph symbol to use for box.\n"
 								"#* Use withespace \" \" as separator between different presets.\n"
 								"#* Example: \"cpu:0:default,mem:0:tty,proc:1:default cpu:0:braille,proc:0:tty\""},
@@ -62,7 +64,7 @@ namespace Config {
 		{"enable_ohmr",			"#* Enables monitoring of CPU temps, accurate CPU clock and GPU via Libre Hardware Monitor.\n"
 								"#* Needs the my DLL's from (https://github.com/aristocratos/LHM-CppExport) installed in same folder as btop4win.exe."},
 
-		{"show_gpu",			"#* Also show gpu stats in cpu and mem box. Needs Libre Hardware Monitor Report enabled."},
+		{"show_gpu",			"#* Enable GPU statistics in the GPU box. Needs Libre Hardware Monitor Report enabled."},
 
 		{"selected_gpu",		"#* Which GPU to display if multiple is detected."},
 
@@ -77,6 +79,10 @@ namespace Config {
 								"#* Note that \"tty\" only has half the horizontal resolution of the other two, so will show a shorter historical view."},
 
 		{"graph_symbol_cpu", 	"# Graph symbol to use for graphs in cpu box, \"default\", \"braille\", \"block\" or \"tty\"."},
+		{"graph_symbol_gpu", 	"# Graph symbol for the GPU box: default, braille, block or tty."},
+		{"row_layout", 			"#* Use the custom row/column layout instead of legacy positioning options."},
+		{"layout_rows", 			"#* Custom layout: commas separate columns, slashes separate rows. Proc is a separate right sidebar.\n"
+								"#* Available panels: cpu gpu mem disk net. Hidden panels collapse; toggled panels not listed are appended."},
 
 		{"graph_symbol_mem", 	"# Graph symbol to use for graphs in cpu box, \"default\", \"braille\", \"block\" or \"tty\"."},
 
@@ -84,7 +90,7 @@ namespace Config {
 
 		{"graph_symbol_proc", 	"# Graph symbol to use for graphs in cpu box, \"default\", \"braille\", \"block\" or \"tty\"."},
 
-		{"shown_boxes", 		"#* Manually set which boxes to show. Available values are \"cpu mem net proc\", separate values with whitespace."},
+		{"shown_boxes", 		"#* Visible boxes: cpu gpu mem disk net proc, separated with whitespace. Key 4 toggles the process sidebar."},
 
 		{"update_ms", 			"#* Update time in milliseconds, recommended 2000 ms or above for better sample times for graphs."},
 
@@ -185,17 +191,19 @@ namespace Config {
 
 	unordered_flat_map<string, string> strings = {
 		{"color_theme", "Default"},
-		{"shown_boxes", "cpu mem net proc"},
+		{"shown_boxes", "cpu gpu mem disk net"},
+		{"layout_rows", "cpu,gpu/mem,disk/net"},
 		{"graph_symbol", "tty"},
 		{"presets", "cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty"},
 		{"graph_symbol_cpu", "default"},
+		{"graph_symbol_gpu", "default"},
 		{"graph_symbol_mem", "default"},
 		{"graph_symbol_net", "default"},
 		{"graph_symbol_proc", "default"},
 		{"proc_sorting", "cpu lazy"},
 		{"services_sorting", "cpu lazy"},
 		{"cpu_graph_upper", "total"},
-		{"cpu_graph_lower", "gpu"},
+		{"cpu_graph_lower", "total"},
 		{"selected_gpu", "Auto"},
 		{"temp_scale", "celsius"},
 		{"clock_format", "%X"},
@@ -228,6 +236,7 @@ namespace Config {
 		{"cpu_single_graph", false},
 		{"cpu_bottom", false},
 		{"cpu_wide", true},
+		{"row_layout", true},
 		{"show_uptime", true},
 		{"check_temp", true},
 		{"enable_ohmr", true},
@@ -283,7 +292,7 @@ namespace Config {
 	vector<string> available_gpus = {"Auto"};
 
 	vector<string> current_boxes;
-	vector<string> preset_list = {"cpu:0:default,mem:0:default,net:0:default,proc:0:default"};
+	vector<string> preset_list = {Layout::dashboard};
 	int current_preset = -1;
 
 	bool presetsValid(const string& presets) {
@@ -294,6 +303,18 @@ namespace Config {
 				validError = "Too many presets entered!";
 				return false;
 			}
+			if (preset.find(':') == string::npos) {
+				try {
+					Layout::parse(preset);
+				}
+				catch (const std::invalid_argument& e) {
+					validError = e.what();
+					return false;
+				}
+				new_presets.push_back(preset);
+				continue;
+			}
+			vector<string> seen;
 			for (int y = 0; const auto& box : ssplit(preset, ',')) {
 				if (++y > 4) {
 					validError = "Too many boxes entered for preset!";
@@ -308,6 +329,11 @@ namespace Config {
 					validError = "Invalid box name in config value presets!";
 					return false;
 				}
+				if (v_contains(seen, vals.at(0))) {
+					validError = "Duplicate box name in config value presets!";
+					return false;
+				}
+				seen.push_back(vals.at(0));
 				if (not is_in(vals.at(1), "0", "1")) {
 					validError = "Invalid position value in config value presets!";
 					return false;
@@ -327,6 +353,20 @@ namespace Config {
 	//* Apply selected preset
 	void apply_preset(const string& preset) {
 		string boxes;
+		if (preset.find(':') == string::npos) {
+			const auto rows = Layout::parse(preset);
+			for (const auto& row : rows)
+				for (const auto& name : row) boxes += (boxes.empty() ? "" : " ") + name;
+			const auto size = Layout::min_size(rows, false);
+			if (Term::width < size[0] or Term::height < size[1]) {
+				Logger::warning("Preset not applied: terminal too small.");
+				return;
+			}
+			set("layout_rows", preset);
+			set("row_layout", true);
+			if (check_boxes(boxes)) set("shown_boxes", boxes);
+			return;
+		}
 
 		for (const auto& box : ssplit(preset, ',')) {
 			const auto& vals = ssplit(box, ':');
@@ -334,11 +374,16 @@ namespace Config {
 		}
 		if (not boxes.empty()) boxes.pop_back();
 
+		const bool old_row_layout = getB("row_layout");
+		bools.at("row_layout") = false;
 		auto min_size = Term::get_min_size(boxes);
+		bools.at("row_layout") = old_row_layout;
 		if (Term::width < min_size.at(0) or Term::height < min_size.at(1)) {
+			Logger::warning("Preset not applied: terminal too small.");
 			return;
 		}
 
+		set("row_layout", false);
 		for (const auto& box : ssplit(preset, ',')) {
 			const auto& vals = ssplit(box, ':');
 			if (vals.at(0) == "cpu") set("cpu_bottom", (vals.at(1) == "0" ? false : true));
@@ -380,6 +425,8 @@ namespace Config {
 
 		else if (name == "update_ms" and i_value > 86400000)
 			validError = "Config value update_ms set too high (>86400000).";
+		else if (name == "gpu_mem_override" and (i_value < 0 or i_value > 1048576))
+			validError = "GPU memory override must be between 0 and 1048576 MiB.";
 
 		else
 			return true;
@@ -388,6 +435,16 @@ namespace Config {
 	}
 
 	bool stringValid(const string& name, const string& value) {
+		if (name == "layout_rows") {
+			try {
+				Layout::parse(value);
+				return true;
+			}
+			catch (const std::invalid_argument& e) {
+				validError = e.what();
+				return false;
+			}
+		}
 		if (name == "log_level" and not v_contains(Logger::log_levels, value))
 			validError = "Invalid log_level: " + value;
 
@@ -397,7 +454,7 @@ namespace Config {
 		else if (name.starts_with("graph_symbol_") and (value != "default" and not v_contains(valid_graph_symbols, value)))
 			validError = "Invalid graph symbol identifier for" + name + ": " + value;
 
-		else if (name == "shown_boxes" and not value.empty() and not check_boxes(value))
+		else if (name == "shown_boxes" and not check_boxes(value))
 			validError = "Invalid box name(s) in shown_boxes!";
 
 		else if (name == "presets" and not presetsValid(value))
@@ -490,8 +547,11 @@ namespace Config {
 
 	bool check_boxes(const string& boxes) {
 		auto new_boxes = ssplit(boxes);
+		vector<string> seen;
 		for (auto& box : new_boxes) {
 			if (not v_contains(valid_boxes, box)) return false;
+			if (v_contains(seen, box)) return false;
+			seen.push_back(box);
 		}
 		current_boxes = move(new_boxes);
 		return true;
@@ -515,6 +575,7 @@ namespace Config {
 
 		if (Term::width < min_size.at(0) or Term::height < min_size.at(1)) {
 			current_boxes = old_boxes;
+			Logger::warning("Panel not toggled: terminal too small for selected layout.");
 			return;
 		}
 

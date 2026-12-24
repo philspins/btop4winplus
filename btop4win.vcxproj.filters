@@ -56,6 +56,9 @@
     <ClInclude Include="src\btop_input.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\btop_layout.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="src\btop_menu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -393,6 +393,7 @@
     <ClInclude Include="src\btop_config.hpp" />
     <ClInclude Include="src\btop_draw.hpp" />
     <ClInclude Include="src\btop_input.hpp" />
+    <ClInclude Include="src\btop_layout.hpp" />
     <ClInclude Include="src\btop_menu.hpp" />
     <ClInclude Include="src\btop_shared.hpp" />
     <ClInclude Include="src\btop_theme.hpp" />
