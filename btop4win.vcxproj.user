@@ -8,11 +8,11 @@
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release-LHM|Win32'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release-GPU|Win32'">
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-LHM|Win32'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-GPU|Win32'">
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
@@ -24,11 +24,11 @@
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release-LHM|x64'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release-GPU|x64'">
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-LHM|x64'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-GPU|x64'">
     <LocalDebuggerCommandArguments>--debug</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>

@@ -1,5 +1,8 @@
 ## Unreleased
 
+* Added: GitHub Actions workflow that builds the standard and GPU configurations, and publishes both as release zips (with SHA256 files) when a `v*` tag is pushed. `scripts/package.ps1` creates the same zips locally.
+* Changed: The `-LHM` build configurations are now called `Release-GPU` and `Debug-GPU` (output in `x64\Release-GPU`).
+* Removed: `.github/FUNDING.yml`, it pointed to the original author's accounts.
 * Changed: Project rebranded from btop4win++ to btop4win+++, a continuation of the abandoned btop4win. Logo, startup banner, console title and docs updated; the executable and config names are unchanged. Removed the original author's donate/sponsor links.
 * Added: Clock and battery moved onto the title bar row, clock at the far right with the battery just to its left.
 * Changed: CPU and GPU boxes split their row 50/50 (minimum width of each is now 50) so they line up with the mem/disk row.

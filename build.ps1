@@ -12,14 +12,14 @@
     2. Builds btop4win.sln with MSBuild found via vswhere.
 
 .EXAMPLE
-    .\build.ps1                                   # Release-LHM x64
+    .\build.ps1                                   # Release-GPU x64
     .\build.ps1 -Configuration Release            # no LHM support, no download
     .\build.ps1 -BuildLhmFromSource -Clean
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Debug', 'Release', 'Debug-LHM', 'Release-LHM')]
-    [string]$Configuration = 'Release-LHM',
+    [ValidateSet('Debug', 'Release', 'Debug-GPU', 'Release-GPU')]
+    [string]$Configuration = 'Release-GPU',
     [ValidateSet('x64', 'Win32')]
     [string]$Platform = 'x64',
     [switch]$UseReleaseBinaries,   # download the prebuilt (older, 0.9.4) LHM-CppExport release instead of building it
@@ -146,7 +146,7 @@ $MSBuild = Find-MSBuild
 $toolsetArg = @(if ($Toolset) { "/p:PlatformToolset=$Toolset" })
 Write-Host "Using MSBuild: $MSBuild (PlatformToolset override: $(if ($Toolset) { $Toolset } else { 'none' }))"
 
-if ($Configuration -like '*-LHM') {
+if ($Configuration -like '*-GPU') {
     $have = (Test-Path $External) -and (Get-ChildItem $External -Filter *.lib -ErrorAction SilentlyContinue) `
             -and (Get-ChildItem $External -Filter *.dll -ErrorAction SilentlyContinue)
     $lib = Join-Path $External 'LibreHardwareMonitorLib.dll'

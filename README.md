@@ -253,9 +253,13 @@ Custom layouts calculate their minimum terminal size from the selected panels.
 
 1. Make sure you have the latest MSVC Runtime Libraries installed: https://aka.ms/vs/17/release/vc_redist.x64.exe
 
-2. Download package of choice from latest [release](https://github.com/philspins/btop4winplus/releases/latest)
+2. Download the package of choice from the latest [release](https://github.com/philspins/btop4winplus/releases/latest):
 
-3. Extract the btop4win folder anywhere and run btop4win.exe.
+    * `btop4winplus-gpu-<version>-x64.zip` (**GPU** build): GPU and CPU sensors (clock, temperature, load, VRAM) through
+      Libre Hardware Monitor. Requires admin rights to run.
+    * `btop4winplus-<version>-x64.zip` (standard build): no GPU monitoring or CPU temperature, does not require admin rights.
+
+3. Extract the folder anywhere and run btop4win.exe. A `.sha256` file is published next to each zip.
 
 ### Package managers
 
@@ -283,7 +287,7 @@ Requirements: Visual Studio 2022 or newer, or its Build Tools, with the "Desktop
 including the **C++ ATL** component (needed for `atlstr.h`), plus Git if you use `-BuildLhmFromSource`.
 
 ```powershell
-.\build.ps1                                  # Release-LHM, x64 (default)
+.\build.ps1                                  # Release-GPU, x64 (default)
 .\build.ps1 -Configuration Release           # no LibreHardwareMonitor, nothing is downloaded
 .\build.ps1 -Clean                           # rebuild from scratch
 .\build.ps1 -ForceDownload                   # refresh the files in .\external
@@ -295,25 +299,38 @@ What it does:
 
 1. Finds MSBuild with `vswhere`, preferring a Visual Studio install that has the C++ ATL component, and picks the
    matching platform toolset automatically.
-2. For `Release-LHM` and `Debug-LHM`, clones LHM-CppExport, points it at a current LibreHardwareMonitorLib
+2. For `Release-GPU` and `Debug-GPU` (the GPU builds), clones LHM-CppExport, points it at a current LibreHardwareMonitorLib
    (`-LhmVersion`, default 0.9.6) and builds it, then places the resulting `.dll` and `.lib` files in `external`.
    Version 0.9.5 and later use the PawnIO driver instead of WinRing0, so Windows Defender no longer reports
    `VulnerableDriver:WinNT/Winring0` when the tool starts. Pass `-UseReleaseBinaries` to download the prebuilt
    (older, 0.9.4) release instead. Downloads are cached in `.build-cache` (ignored by git).
-3. Builds `btop4win.sln` and prints the path of the resulting exe, for example `x64\Release-LHM\btop4win.exe`.
+3. Builds `btop4win.sln` and prints the path of the resulting exe, for example `x64\Release-GPU\btop4win.exe`.
 
-`-Configuration` accepts `Debug`, `Release`, `Debug-LHM` and `Release-LHM`, and `-Platform` accepts `x64` (default) or `Win32`.
-The `-LHM` builds require administrator rights to run. If the build fails at the link step with "cannot open file",
+`-Configuration` accepts `Debug`, `Release`, `Debug-GPU` and `Release-GPU`, and `-Platform` accepts `x64` (default) or `Win32`.
+The `-GPU` builds require administrator rights to run. If the build fails at the link step with "cannot open file",
 close any running copy of btop4win first.
 
-To run an `-LHM` build inside an existing (non-elevated) terminal such as the VS Code terminal, use Windows 11's built-in
-`sudo` (enable it under Settings > System > For developers): `sudo .\x64\Release-LHM\btop4win.exe`.
+To run an `-GPU` build inside an existing (non-elevated) terminal such as the VS Code terminal, use Windows 11's built-in
+`sudo` (enable it under Settings > System > For developers): `sudo .\x64\Release-GPU\btop4win.exe`.
 
 GPU clock and temperature for Intel Arc/Xe graphics are read through the Intel driver (`ControlLib.dll`), so no extra
 download is needed for them.
 
 LibreHardwareMonitor 0.9.5 and later use the PawnIO driver for CPU sensor access (`winget install PawnIO` installs it).
 Without it some CPU sensors may be missing; CPU clock and temperature then fall back to the Windows counters.
+
+### Releases
+
+The `build` workflow ([.github/workflows/build.yml](.github/workflows/build.yml)) builds both configurations on every push and
+pull request and attaches the zips as workflow artifacts. Pushing a version tag publishes a GitHub release with both zips:
+
+```
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+To package locally: `.\build.ps1 -Configuration Release-GPU` followed by `.\scripts\package.ps1 -Configuration Release-GPU`
+(zips and checksums end up in `dist`).
 
 ### Manual build
 
@@ -333,9 +350,9 @@ Without it some CPU sensors may be missing; CPU clock and temperature then fall 
 
     * 2. Open solution with Visual Studio 2022.
 
-    * 3. Choose between Debug, Release and Release-LHM configurations.
+    * 3. Choose between Debug, Release and Release-GPU configurations.
 
-    * * (Release-LHM sets admin requirement on the binary, LHM_Enabled declaration and needs LHM-CppExport dll's and .lib in "external" folder).
+    * * (Release-GPU sets admin requirement on the binary, LHM_Enabled declaration and needs LHM-CppExport dll's and .lib in "external" folder).
 
     * 4. Build solution.
 
