@@ -218,7 +218,7 @@ Also needs a UTF8 locale and a font that covers:
 
 #### Options-menu
 
-GPU monitoring settings are grouped under the GPU tab (press `6` in the options menu).
+GPU monitoring settings are grouped under the GPU tab (press `6` in the options menu) and disk settings under the disk tab (`7`).
 The GPU panel shows load history and a right-hand summary of clock, temperature, load,
 and **VRAM** usage. GPU monitoring still requires the Libre Hardware Monitor build.
 
@@ -227,7 +227,7 @@ row 2, and network on row 3. Processes are hidden by default; press `4` to toggl
 a full-height right sidebar. Keys `5` and `6` toggle GPU and disk respectively
 (`1`/`2`/`3` still toggle CPU/memory/network).
 
-Use the **layouts** tab (`7` in options) to create a custom row-and-column layout.
+Use the **layouts** tab (`8` in options) to create a custom row-and-column layout.
 Edit `layout_rows`: commas separate columns and `/` separates rows, for example
 `cpu,gpu/mem,disk/net` or `gpu,cpu/net/mem,disk`. Changes are saved to the configuration.
 Use `shown_boxes` to choose visible panels; hidden panels collapse and newly enabled

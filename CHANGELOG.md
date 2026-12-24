@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Changed: Disk settings moved from the mem tab to their own **disk** tab in the options menu (key `7`, layouts is now `8`).
 * Added: `graph_symbol_disk` option (options menu) to choose braille, block or tty for the disk read/write graphs; they previously always followed the net box setting.
 * Changed: The `combined` memory graph now follows the memory graph symbol setting (braille, tty or block) instead of always using blocks.
 * Added: GitHub Actions workflow that builds the standard and GPU configurations, and publishes both as release zips (with SHA256 files) when a `v*` tag is pushed. `scripts/package.ps1` creates the same zips locally.
