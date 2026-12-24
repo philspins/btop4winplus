@@ -718,7 +718,7 @@ namespace Logger {
 			}
 			if (not ec) {
 				std::ofstream lwrite(logfile, std::ios::app);
-				if (first) { first = false; lwrite << "\n" << strf_time(tdf) << "===> btop++ v." << Global::Version << "\n";}
+				if (first) { first = false; lwrite << "\n" << strf_time(tdf) << "===> btop4win+++ v." << Global::Version << "\n";}
 				lwrite << strf_time(tdf) << log_levels.at(level) << ": " << msg << "\n";
 			}
 			else logfile.clear();

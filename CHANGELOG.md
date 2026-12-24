@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Changed: Project rebranded from btop4win++ to btop4win+++, a continuation of the abandoned btop4win. Logo, startup banner, console title and docs updated; the executable and config names are unchanged. Removed the original author's donate/sponsor links.
 * Added: Clock and battery moved onto the title bar row, clock at the far right with the battery just to its left.
 * Changed: CPU and GPU boxes split their row 50/50 (minimum width of each is now 50) so they line up with the mem/disk row.
 * Removed: The duplicate overall cpu temperature in the cpu meter row, it is only shown in the cpu title.

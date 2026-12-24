@@ -1,12 +1,9 @@
-# ![btop++](Img/logo.png)
+# ![btop4win+++](Img/logo.png)
 
 ![Windows](https://img.shields.io/badge/-Windows-red?logo=windows)
 ![Usage](https://img.shields.io/badge/Usage-System%20resource%20monitor-yellow)
 ![c++20](https://img.shields.io/badge/cpp-c%2B%2B20-green)
 ![latest_release](https://img.shields.io/github/v/tag/aristocratos/btop4win?label=release)
-[![Donate](https://img.shields.io/badge/-Donate-yellow?logo=paypal)](https://paypal.me/aristocratos)
-[![Sponsor](https://img.shields.io/badge/-Sponsor-red?logo=github)](https://github.com/sponsors/aristocratos)
-[![Coffee](https://img.shields.io/badge/-Buy%20me%20a%20Coffee-grey?logo=Ko-fi)](https://ko-fi.com/aristocratos)
 
 
 
@@ -17,7 +14,6 @@
 * [Description](#description)
 * [Features](#features)
 * [Themes](#themes)
-* [Support and funding](#support-and-funding)
 * [Prerequisites](#prerequisites) (Read this if you are having issues!)
 * [Screenshots](#screenshots)
 * [Keybindings](#help-menu)
@@ -27,6 +23,14 @@
 * [License](#license)
 
 ## News
+
+##### 24 December 2026 - btop4win+++
+
+The original btop4win project has not been updated for over a year, so this fork continues it
+under a new name: **btop4win+++**. It is still based on the work of
+[aristocratos](https://github.com/aristocratos/btop4win) and keeps the original license and
+credits. The executable, config file and theme folder keep their `btop4win` names, so
+existing setups keep working.
 
 ##### 24 December 2026
 
@@ -167,21 +171,13 @@ A recommended terminal if you're not running Windows 11 (Where it's included by 
 
 ## Themes
 
-Btop4win++ uses the same theme files as btop++, bpytop and bashtop (some color values missing in bashtop themes) .
+Btop4win+++ uses the same theme files as btop++, bpytop and bashtop (some color values missing in bashtop themes) .
 
 See [themes](https://github.com/aristocratos/btop/tree/master/themes) folder for available themes.
 
 Themes are located in the themes folder in the same location as btop4win.exe.
 
 Let me know if you want to contribute with new themes.
-
-## Support and funding
-
-You can sponsor this project through github, see [my sponsors page](https://github.com/sponsors/aristocratos) for options.
-
-Or donate through [paypal](https://paypal.me/aristocratos) or [ko-fi](https://ko-fi.com/aristocratos).
-
-Any support is greatly appreciated!
 
 ## Prerequisites
 

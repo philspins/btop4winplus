@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg width="341" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg">
+<svg width="390" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg">
 	<defs>
-		<pattern id="red-stripes" width="341" height="90" patternUnits="userSpaceOnUse">
-			<rect width="341" height="16" fill="#f00"/>
-			<rect y="16" width="341" height="16" fill="#d70000"/>
-			<rect y="32" width="341" height="16" fill="#af0000"/>
-			<rect y="48" width="341" height="16" fill="#870000"/>
-			<rect y="64" width="341" height="16" fill="#5f0000"/>
+		<pattern id="red-stripes" width="390" height="90" patternUnits="userSpaceOnUse">
+			<rect width="390" height="16" fill="#f00"/>
+			<rect y="16" width="390" height="16" fill="#d70000"/>
+			<rect y="32" width="390" height="16" fill="#af0000"/>
+			<rect y="48" width="390" height="16" fill="#870000"/>
+			<rect y="64" width="390" height="16" fill="#5f0000"/>
 		</pattern>
-		<pattern id="gray-stripes" width="341" height="90" patternUnits="userSpaceOnUse">
-			<rect width="341" height="16" fill="#585858"/>
-			<rect y="16" width="341" height="16" fill="#4e4e4e"/>
-			<rect y="32" width="341" height="16" fill="#444"/>
-			<rect y="48" width="341" height="16" fill="#3a3a3a"/>
-			<rect y="64" width="341" height="16" fill="#303030"/>
-			<rect y="80" width="341" height="10" fill="#262626"/>
+		<pattern id="gray-stripes" width="390" height="90" patternUnits="userSpaceOnUse">
+			<rect width="390" height="16" fill="#585858"/>
+			<rect y="16" width="390" height="16" fill="#4e4e4e"/>
+			<rect y="32" width="390" height="16" fill="#444"/>
+			<rect y="48" width="390" height="16" fill="#3a3a3a"/>
+			<rect y="64" width="390" height="16" fill="#303030"/>
+			<rect y="80" width="390" height="10" fill="#262626"/>
 		</pattern>
 	</defs>
 	<g fill="#080808">
@@ -24,6 +24,7 @@
 		<path d="m184,7v83h17v-32h28v-16h7v-19h-7v-16h-45zm17,19h18v13h-18v-13z"/>
 		<path d="m261,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17z"/>
 		<path d="m310,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17z"/>
+		<path d="m359,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17z"/>
 	</g>
 	<g fill="url(#gray-stripes)">
 		<path d="m2,7v83h45v-16h7v-19h-7v-13h7v-19h-7v-16h-45zm1,1h43v16h7v17h-7v15h7v17h-7v16h-43v-81zm15,17h20v15h-20v-15zm1,1v13h18v-13h-18zm-1,31h20v15h-20v-15zm1,1v13h18v-13h-18zm-15-49v79h41v-16h7v-15h-7v-17h7v-15h-7v-16h-41zm1,1h39v16h7v13h-7v19h7v13h-7v16h-39v-77zm11,13h24v19h-24v-19zm1,1v17h22v-17h-22zm-1,31h24v19h-24v-19zm1,1v17h22v-17h-22z"/>
@@ -32,6 +33,7 @@
 		<path d="m184,7v83h17v-32h28v-16h7v-19h-7v-16h-45zm1,1h43v16h7v17h-7v16h-28v32h-15v-81zm16,18v13h18v-13h-18zm-1-1h20v15h-20v-15zm-14-16v79h13v-32h28v-16h7v-15h-7v-16h-41zm1,1h39v16h7v13h-7v16h-28v32h-11v-77zm12,14v17h22v-17h-22zm-1-1h24v19h-24v-19z"/>
 		<path d="m261,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17zm1,1h15v16h14v17h-14v16h-15v-16h-14v-17h14v-16zm1,1v16h-14v15h14v16h13v-16h14v-15h-14v-16h-13zm1,1h11v16h14v13h-14v16h-11v-16h-14v-13h14v-16z"/>
 		<path d="m310,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17zm1,1h15v16h14v17h-14v16h-15v-16h-14v-17h14v-16zm1,1v16h-14v15h14v16h13v-16h14v-15h-14v-16h-13zm1,1h11v16h14v13h-14v16h-11v-16h-14v-13h14v-16z"/>
+		<path d="m359,23v16h-14v19h14v16h17v-16h14v-19h-14v-16h-17zm1,1h15v16h14v17h-14v16h-15v-16h-14v-17h14v-16zm1,1v16h-14v15h14v16h13v-16h14v-15h-14v-16h-13zm1,1h11v16h14v13h-14v16h-11v-16h-14v-13h14v-16z"/>
 	</g>
 	<g fill="url(#red-stripes)">
 		<path d="m0,0v80h42v-16h7v-16h-7v-16h7v-16h-7v-16h-42zm14,16h21v16h-21v-16zm0,32h21v16h-21v-16z"/>
@@ -40,5 +42,6 @@
 		<path d="m182,0v80h14v-32h28v-16h7v-16h-7v-16h-42zm14,16h21v16h-21v-16z"/>
 		<path d="m259,16v16h-14v16h14v16h14v-16h14v-16h-14v-16h-14z"/>
 		<path d="m308,16v16h-14v16h14v16h14v-16h14v-16h-14v-16h-14z"/>
+		<path d="m357,16v16h-14v16h14v16h14v-16h14v-16h-14v-16h-14z"/>
 	</g>
 </svg>

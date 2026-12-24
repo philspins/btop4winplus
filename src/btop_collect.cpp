@@ -964,7 +964,7 @@ namespace Shared {
 		if (current == 0) {
 			std::cout	<< Fx::bg_black << Term::clear;
 			if (compact)
-				std::cout << Mv::to(y, x) << "\x1b[1;31mBTOP++ " << Fx::fg_green << "(4win)" << Fx::fg_grey << " v" << Global::Version << Fx::reset << Fx::bg_black;
+				std::cout << Mv::to(y, x) << "\x1b[1;31mBTOP+++ " << Fx::fg_green << "(4win)" << Fx::fg_grey << " v" << Global::Version << Fx::reset << Fx::bg_black;
 			else
 				std::cout << Draw::banner_gen(y, 0, true);
 			std::cout	<< Mv::to(y + first, x) << Fx::fg_green << "--> " << Fx::b << Fx::fg_white << status << Fx::ub;
