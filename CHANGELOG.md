@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Fixed: Only the Default and TTY themes were available in local builds, the build now copies the `themes` folder next to the exe (release zips already included it).
 * Changed: Disk settings moved from the mem tab to their own **disk** tab in the options menu. The tabs are now ordered general, cpu, gpu, mem, disk, net, proc, layouts (keys `1` to `8`).
 * Added: `graph_symbol_disk` option (options menu) to choose braille, block or tty for the disk read/write graphs; they previously always followed the net box setting.
 * Changed: The `combined` memory graph now follows the memory graph symbol setting (braille, tty or block) instead of always using blocks.

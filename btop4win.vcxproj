@@ -417,4 +417,11 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <!-- The app looks for its themes in a "themes" folder next to the exe -->
+  <Target Name="CopyThemes" AfterTargets="Build">
+    <ItemGroup>
+      <ThemeFiles Include="$(ProjectDir)themes\*.theme" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ThemeFiles)" DestinationFolder="$(OutDir)themes" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
