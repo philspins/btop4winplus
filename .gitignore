@@ -48,3 +48,4 @@ Win32
 
 packages
 external
+.build-cache/
