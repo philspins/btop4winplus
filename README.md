@@ -240,7 +240,7 @@ The same dashboard with the default braille graph symbol and cpu cores on `auto`
 
 GPU and disk panels hidden (keys `5` and `6`), so the disks are shown inside the memory box. `cpu_core_view = "show"`
 lists every core, the refresh rate is set to 100 ms and the memory box uses `mem_view = "combined"`: one stacked history of
-used and cached memory with a legend underneath.
+used and cached memory (plus the page file when `show_page` is on) with a legend underneath.
 
 ##### GPU panel, split cpu graph and combined memory
 

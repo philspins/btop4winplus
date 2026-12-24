@@ -432,9 +432,10 @@ namespace Input {
 				bool redraw = true;
 				static uint64_t last_press = 0;
 
-				if (key == "+" and Config::getI("update_ms") <= 86399900) {
+				//? "=" is the unshifted "+" key, accept it too so shift is not needed
+				if (is_in(key, "+", "=") and Config::getI("update_ms") <= 86399900) {
 					int add = (Config::getI("update_ms") <= 86399000 and last_press >= time_ms() - 200
-						and rng::all_of(Input::history, [](const auto& str){ return str == "+"; })
+						and rng::all_of(Input::history, [](const auto& str){ return str == "+" or str == "="; })
 						? 1000 : 100);
 					Config::set("update_ms", Config::getI("update_ms") + add);
 					last_press = time_ms();

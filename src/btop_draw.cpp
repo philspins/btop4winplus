@@ -1245,51 +1245,75 @@ namespace Mem {
 			const string sym = (graph_symbol == "default" ? Config::getS("graph_symbol") : graph_symbol);
 			const bool halves = (sym == "block");
 			const auto& table = Symbols::graph_symbols.at(sym + "_up");
-			for (int row = 0; row < g_rows; row++) {
+			//? One stack: used at the bottom, then cached, then the page file, all on one scale (memory + page file capacity)
+			struct Seg { const deque<long long>* h; double mul; string col; };
+			vector<Seg> segs;
+			if (show_used) segs.push_back({&hu, 1.0, col_used});
+			if (show_cached) segs.push_back({&hc, 1.0, col_cached});
+			const bool page_on = (show_swap and has_swap and Mem::totalMem > 0);
+			double cap = 100.0;
+			if (page_on) {
+				const double pmul = (double)mem.stats.at("page_total") / (double)Mem::totalMem;
+				cap += 100.0 * pmul;
+				segs.push_back({&mem.percent.at("page_used"), pmul, Theme::g("cpu").at(75)});
+			}
+			//? Cumulative levels (0..cap) of every segment at a history index
+			auto cumul = [&](int idx, double* cl) {
+				double acc = 0;
+				for (size_t k = 0; k < segs.size(); k++) {
+					const auto& h = *segs[k].h;
+					double v = (idx >= 0 and idx < (int)h.size()) ? h[idx] * segs[k].mul : 0.0;
+					if (k == 1 and show_used and show_cached) v = max(0.0, min(v, 100.0 - acc));
+					acc += v;
+					cl[k] = acc;
+				}
+			};
+			const int g_h = hu.size();
+			for (int row = 0; row < g_rows and not segs.empty(); row++) {
 				string line = Mv::to(y + 1 + cy + row, x + 1);
 				string cur_fg, cur_bg;
-				if (not halves) {
-					const int base = (g_rows - 1 - row) * 4;
-					string last_fg;
-					for (int col = 0; col < g_cols; col++) {
-						int ft[2], fu[2];
-						for (int k = 0; k < 2; k++) {
-							const int idx = (int)hu.size() - 2 * g_cols + 2 * col + k;
-							long long u = 0, c = 0;
-							if (idx >= 0 and idx < (int)hu.size()) {
-								u = show_used ? hu[idx] : 0;
-								c = (show_cached and idx < (int)hc.size()) ? hc[idx] : 0;
-								c = max(0LL, min(c, 100 - u));
-							}
-							fu[k] = max(0, min(4, (int)round(u / 100.0 * g_rows * 4) - base));
-							ft[k] = max(0, min(4, (int)round((u + c) / 100.0 * g_rows * 4) - base));
-						}
-						const string& glyph = table.at(ft[0] * 5 + ft[1]);
-						const int used_part = fu[0] + fu[1], total_part = ft[0] + ft[1];
-						const string& fg = (used_part * 2 >= total_part ? col_used : col_cached);
-						if (total_part > 0 and fg != last_fg) { line += fg; last_fg = fg; }
-						line += glyph;
-					}
-					out += line + Fx::reset;
-					continue;
-				}
+				const int base_row = g_rows - 1 - row;
 				for (int col = 0; col < g_cols; col++) {
-					const int idx = (int)hu.size() - g_cols + col;
-					long long u = 0, c = 0;
-					if (idx >= 0 and idx < (int)hu.size()) {
-						u = show_used ? hu[idx] : 0;
-						c = (show_cached and idx < (int)hc.size()) ? hc[idx] : 0;
-						c = max(0LL, min(c, 100 - u));
+					if (not halves) {
+						const int base = base_row * 4;
+						int ft[2];
+						double part[8] = {0};
+						for (int k = 0; k < 2; k++) {
+							double cl[4];
+							cumul(g_h - 2 * g_cols + 2 * col + k, cl);
+							double prev = 0;
+							for (size_t s = 0; s < segs.size(); s++) {
+								const int lo = max(0, min(4, (int)round(prev / cap * g_rows * 4) - base));
+								const int hi = max(0, min(4, (int)round(cl[s] / cap * g_rows * 4) - base));
+								part[s] += max(0, hi - lo);
+								prev = cl[s];
+							}
+							ft[k] = max(0, min(4, (int)round(cl[segs.size() - 1] / cap * g_rows * 4) - base));
+						}
+						size_t best = 0;
+						for (size_t s = 1; s < segs.size(); s++) if (part[s] > part[best]) best = s;
+						if (ft[0] + ft[1] > 0 and segs[best].col != cur_fg) { line += segs[best].col; cur_fg = segs[best].col; }
+						line += table.at(ft[0] * 5 + ft[1]);
+						continue;
 					}
-					const int lvl_u = (int)round(u / 100.0 * g_rows * 8), lvl_t = (int)round((u + c) / 100.0 * g_rows * 8);
-					const int base = (g_rows - 1 - row) * 8;
-					int fu = max(0, min(8, lvl_u - base)), ft = max(0, min(8, lvl_t - base));
-					if (not fine_blocks) { fu = (fu + 2) / 4 * 4; ft = (ft + 2) / 4 * 4; }  //? half blocks only, the eighth blocks are missing from some fonts
-					string fg = col_used, bg = Term::bg, ch;
-					if (ft == 0) ch = " ";
-					else if (fu == 8) ch = "█";
-					else if (fu == 0) { fg = col_cached; ch = eighths[ft]; }
-					else { ch = eighths[fu]; if (ft > fu) bg = bg_cached; }
+					double cl[4];
+					cumul(g_h - g_cols + col, cl);
+					const int base = base_row * 8;
+					int lv[4];
+					for (size_t s = 0; s < segs.size(); s++) {
+						lv[s] = max(0, min(8, (int)round(cl[s] / cap * g_rows * 8) - base));
+						if (not fine_blocks) lv[s] = (lv[s] + 2) / 4 * 4;  //? half blocks only, the eighth blocks are missing from some fonts
+					}
+					string fg = cur_fg, bg = Term::bg, ch = " ";
+					//? Lowest segment reaching into the cell is drawn as the glyph, the next one above it as the background
+					int prev = 0;
+					bool have_fg = false;
+					for (size_t s = 0; s < segs.size(); s++) {
+						if (lv[s] <= prev) continue;
+						if (not have_fg) { fg = segs[s].col; ch = (lv[s] == 8 ? "█" : eighths[lv[s]]); have_fg = true; }
+						else { bg = to_bg(segs[s].col); break; }
+						prev = lv[s];
+					}
 					if (bg != cur_bg) { line += bg; cur_bg = bg; }
 					if (fg != cur_fg and ch != " ") { line += fg; cur_fg = fg; }
 					line += ch;
@@ -2193,9 +2217,10 @@ namespace Draw {
 
 			//? Only the enabled memory items take up space. In the roomy layout every item gets a separator row above
 			//? its label (when graphs are on), then its label row and its graph rows.
+			const bool swap_on = Config::getB("show_page") and has_swap;
 			const int main_items = Config::getB("mem_show_used") + Config::getB("mem_show_available")
 				+ Config::getB("mem_show_cached") + Config::getB("mem_show_commit");
-			item_height = max(1, main_items + (int)has_swap);
+			item_height = max(1, main_items + (int)swap_on);
 			const bool show_total = Config::getB("mem_show_total");
 			const int rows_free = height - 2 - (show_total ? 1 : 0);
 			const string& mem_view = Config::getS("mem_view");
@@ -2203,9 +2228,9 @@ namespace Draw {
 			const bool lines_view = (mem_view == "default" or mem_view == "block");
 			const int sep_rows = (graphs_on and lines_view) ? 1 : 0;
 			//? Without the total line there is nothing to separate the first item from, so its separator row is dropped
-			const int fixed_rows = main_items * (1 + sep_rows) + (has_swap ? (mem_view == "bar" ? 1 : 3) : 0)
-				- (not show_total ? (main_items > 0 ? sep_rows : (has_swap ? 1 : 0)) : 0);
-			const int roomy_leftover = rows_free - fixed_rows - (main_items + (int)has_swap);
+			const int fixed_rows = main_items * (1 + sep_rows) + (swap_on ? (mem_view == "bar" ? 1 : 3) : 0)
+				- (not show_total ? (main_items > 0 ? sep_rows : (swap_on ? 1 : 0)) : 0);
+			const int roomy_leftover = rows_free - fixed_rows - (main_items + (int)swap_on);
 			if (roomy_leftover >= 0)
 				mem_size = 3;
 			else if (mem_width > 25)
@@ -2223,7 +2248,7 @@ namespace Draw {
 			}
 			else if (mem_graphs) {
 				mem_extra = 0;
-				graph_height = max(1, (int)round((double)((height - (1 + has_swap * 2)) - item_height) / item_height));
+				graph_height = max(1, (int)round((double)((height - (1 + swap_on * 2)) - item_height) / item_height));
 				if (graph_height > 1) mem_meter += 6;
 			}
 			else {

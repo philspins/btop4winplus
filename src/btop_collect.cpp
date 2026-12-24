@@ -1457,7 +1457,7 @@ namespace Mem {
 		}
 		
 
-		if (show_swap and mem.stats.at("page_total") > 0) {
+		if (mem.stats.at("page_total") > 0) {
 			for (const auto name : {"page_used", "page_free"}) {
 				mem.percent.at(name).push_back(round((double)mem.stats.at(name) * 100 / mem.stats.at("page_total")));
 				while (cmp_greater(mem.percent.at(name).size(), max(1, width) * 2)) mem.percent.at(name).pop_front();

@@ -1,5 +1,11 @@
 ## Unreleased
 
+* Fixed: The page file (`show_page`) is now sized and drawn reliably in every memory view; toggling it or opening the box before the first sample no longer hides the Page section.
+* Changed: The `combined` memory graph is a single stack of used, cached and page file on one scale, with no gaps between them.
+* Changed: The `mem_view` setting is now the first entry on the mem tab of the options menu.
+* Added: `=` (the unshifted `+` key) also raises the refresh rate.
+* Removed: The `cpu_bottom`, `cpu_wide` and `mem_below_net` options-menu entries, use the layouts tab instead (the config keys still work).
+* Changed: Cpu clock and temperature are also shown in narrow cpu boxes, the clock is dropped first.
 * Fixed: Only the Default and TTY themes were available in local builds, the build now copies the `themes` folder next to the exe (release zips already included it).
 * Changed: Disk settings moved from the mem tab to their own **disk** tab in the options menu. The tabs are now ordered general, cpu, gpu, mem, disk, net, proc, layouts (keys `1` to `8`).
 * Added: `graph_symbol_disk` option (options menu) to choose braille, block or tty for the disk read/write graphs; they previously always followed the net box setting.
