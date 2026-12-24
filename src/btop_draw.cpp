@@ -60,18 +60,18 @@ namespace Symbols {
 			"⡇", "⡏", "⡟", "⡿", "⣿"
 		}},
 		{"block_up", {
-			" ", "▗", "▗", "▐", "▐",
-			"▖", "▄", "▄", "▟", "▟",
-			"▖", "▄", "▄", "▟", "▟",
-			"▌", "▙", "▙", "█", "█",
-			"▌", "▙", "▙", "█", "█"
+			" ", " ", " ", "▐", "▐",
+			" ", "▄", "▄", "▐", "▐",
+			" ", "▄", "▄", "▐", "▐",
+			"▌", "▌", "▌", "█", "█",
+			"▌", "▌", "▌", "█", "█"
 		}},
 		{"block_down", {
-			" ", "▝", "▝", "▐", "▐",
-			"▘", "▀", "▀", "▜", "▜",
-			"▘", "▀", "▀", "▜", "▜",
-			"▌", "▛", "▛", "█", "█",
-			"▌", "▛", "▛", "█", "█"
+			" ", " ", " ", "▐", "▐",
+			" ", "▀", "▀", "▐", "▐",
+			" ", "▀", "▀", "▐", "▐",
+			"▌", "▌", "▌", "█", "█",
+			"▌", "▌", "▌", "█", "█"
 		}},
 		{"tty_up", {
 			" ", "░", "░", "▒", "▒",
@@ -265,10 +265,16 @@ namespace Draw {
 		return out + Fx::reset + Mv::to(y + 1, x + 1);
 	}
 
+	string bar_clock, bar_battery;
+	int bar_clock_len = 0, bar_battery_len = 0;
+
 	bool update_clock(bool force) {
 		const auto& clock_format = Config::getS("clock_format");
-		if (not Cpu::shown or clock_format.empty() or Cpu::width < 90) {
+		const bool in_bar = (bar_height > 0);
+		if (clock_format.empty() or (not in_bar and (not Cpu::shown or Cpu::width < 90))) {
 			Global::clock.clear();
+			bar_clock.clear();
+			bar_clock_len = 0;
 			return false;
 		}
 
@@ -313,6 +319,16 @@ namespace Draw {
 
 		}
 
+		if (in_bar) {
+			clock_str = uresize(clock_str, std::max(10, Term::width - 85));
+			const int old_len = bar_clock_len;
+			bar_clock_len = (int)ulen(clock_str);
+			bar_clock = Theme::c("title") + Fx::b + clock_str + Fx::ub;
+			out.clear();
+			if (old_len > bar_clock_len) out = Mv::to(1, Term::width - old_len) + string(old_len, ' ');
+			out += Mv::to(1, Term::width - bar_clock_len) + bar_clock + Fx::reset;
+			return true;
+		}
 		clock_str = uresize(clock_str, std::max(10, width - 66 - (Term::width >= 100 and Config::getB("show_battery") and Cpu::has_battery ? 22 : 0)));
 		out.clear();
 
@@ -472,13 +488,55 @@ namespace Draw {
 
 }
 
+namespace Draw {
+	int bar_height = 0;
+
+	string titleItems(const int y, const int x, const bool boxed, const string& left, const string& right) {
+		string out;
+		int col = x;
+		auto item = [&](const string& body, const int len, const string& key, const int key_offset, const int key_len) {
+			out += Mv::to(y, col) + left + body + right;
+			if (not key.empty()) Input::mouse_mappings[key] = {y, col + (boxed ? 1 : 0) + key_offset, 1, key_len};
+			col += len + 2;
+		};
+		const string hi = Theme::c("hi_fg"), title = Theme::c("title");
+		item(hi + Fx::b + 'm' + title + "enu" + Fx::ub, 4, "m", 0, 4);
+		const string preset = (Config::current_preset < 0 ? "*" : to_string(Config::current_preset));
+		item(hi + Fx::b + 'p' + title + "reset " + preset + Fx::ub, 7 + (int)preset.size(), "p", 0, 7 + (int)preset.size());
+		if (Cpu::shown) {
+			const string& view = Config::getS("cpu_core_view");
+			item(hi + Fx::b + 'x' + title + " cores " + view + Fx::ub, 8 + (int)view.size(), "x", 0, 8 + (int)view.size());
+		}
+		const string update = to_string(Config::getI("update_ms")) + "ms";
+		const int len = 4 + (int)update.size();
+		item(Fx::b + hi + "- " + title + update + hi + " +" + Fx::ub, len, "", 0, 0);
+		Input::mouse_mappings["-"] = {y, col - len - 2 + (boxed ? 1 : 0), 1, 2};
+		Input::mouse_mappings["+"] = {y, col - 4 + (boxed ? 1 : 0), 1, 2};
+		return out;
+	}
+
+	string titleBar() {
+		if (bar_height < 1) return "";
+		string out = Mv::to(1, 1) + Fx::reset + Theme::c("main_fg") + string(Term::width, ' ') + titleItems(1, 2, false);
+		int left_edge = Term::width + 1;
+		if (bar_clock_len > 0) {
+			left_edge = Term::width - bar_clock_len;
+			out += Mv::to(1, left_edge) + bar_clock + Fx::reset;
+		}
+		if (bar_battery_len > 0 and left_edge - 2 - bar_battery_len > 50)
+			out += Mv::to(1, left_edge - 2 - bar_battery_len) + bar_battery + Fx::reset;
+		return out;
+	}
+}
+
 namespace Cpu {
 	int width_p = 45, height_p = 32;
 	int min_width = 60, min_height = 8;
 	int x = 1, y = 1, width = 20, height;
-	int b_columns, b_column_size;
+	int b_columns, b_column_size, b_col_width, core_graph_width;
 	int b_x, b_y, b_width, b_height;
-	int graph_up_height;
+	int graph_up_height, graph_area_height;
+	bool cores_hidden = false;
 	bool shown = true, redraw = true, mid_line = false;
 	string box;
 	Draw::Graph graph_upper;
@@ -493,7 +551,6 @@ namespace Cpu {
 		const bool show_temps = (Config::getB("check_temp") and got_sensors);
 		auto& single_graph = Config::getB("cpu_single_graph");
 		const bool hide_cores = show_temps and (cpu_temp_only or not Config::getB("show_coretemp"));
-		const int extra_width = (b_column_size > 0 and (hide_cores or not show_temps) ? max(6, 6 * b_column_size) : 0);
 		const auto graph_up_field = (Config::getS("cpu_graph_upper") == "gpu" ? "total"s : Config::getS("cpu_graph_upper"));
 		const auto graph_lo_field = (Config::getS("cpu_graph_lower") == "gpu" ? "total"s : Config::getS("cpu_graph_lower"));
 		auto& tty_mode = Config::getB("tty_mode");
@@ -510,40 +567,34 @@ namespace Cpu {
 
 		//* Redraw elements not needed to be updated every cycle
 		if (redraw) {
-			mid_line = (not single_graph and graph_up_field != graph_lo_field);
-			graph_up_height = (single_graph ? height - 2 : ceil((double)(height - 2) / 2) - (mid_line and height % 2 != 0 ? 1 : 0));
-			const int graph_low_height = height - 2 - graph_up_height - (mid_line ? 1 : 0);
+			mid_line = (not single_graph and graph_up_field != graph_lo_field and height - 2 - b_height >= 3);
+			//? The core/detail box sits beneath the graphs, the graphs get whatever height is left above it
+			graph_area_height = height - 2 - b_height;
+			graph_up_height = (single_graph ? graph_area_height : ceil((double)graph_area_height / 2) - (mid_line and graph_area_height % 2 != 0 ? 1 : 0));
+			const int graph_low_height = graph_area_height - graph_up_height - (mid_line ? 1 : 0);
 			const int button_y = cpu_bottom ? y + height - 1 : y;
 			out += box;
 
-			//? Buttons on title
-			out += Mv::to(button_y, x + 10) + title_left + Theme::c("hi_fg") + Fx::b + 'm' + Theme::c("title") + "enu" + Fx::ub + title_right;
-			Input::mouse_mappings["m"] = {button_y, x + 11, 1, 4};
-			out += Mv::to(button_y, x + 16) + title_left + Theme::c("hi_fg") + Fx::b + 'p' + Theme::c("title") + "reset "
-				+ (Config::current_preset < 0 ? "*" : to_string(Config::current_preset)) + Fx::ub + title_right;
-			Input::mouse_mappings["p"] = {button_y, x + 17, 1, 8};
-			const string update = to_string(Config::getI("update_ms")) + "ms";
-			out += Mv::to(button_y, x + width - update.size() - 8) + title_left + Fx::b + Theme::c("hi_fg") + "- " + Theme::c("title") + update
-				+ Theme::c("hi_fg") + " +" + Fx::ub + title_right;
-			Input::mouse_mappings["-"] = {button_y, x + width - (int)update.size() - 7, 1, 2};
-			Input::mouse_mappings["+"] = {button_y, x + width - 5, 1, 2};
+			//? Buttons on title, only in the legacy layout. Otherwise they live in the title bar row above all boxes.
+			if (Draw::bar_height == 0)
+				out += Draw::titleItems(button_y, x + 10, true, title_left, title_right);
 
 			//? Graphs & meters
-			graph_upper = Draw::Graph{width - b_width - 3, graph_up_height, "cpu", cpu.cpu_percent.at(graph_up_field), graph_symbol, false, true};
-			cpu_meter = Draw::Meter{b_width - (show_temps ? 23 - (b_column_size <= 1 and b_columns == 1 ? 6 : 0) : 11), "cpu"};
+			graph_upper = Draw::Graph{width - 2, graph_up_height, "cpu", cpu.cpu_percent.at(graph_up_field), graph_symbol, false, true};
+			cpu_meter = Draw::Meter{b_width - 11, "cpu"};  //? overall temperature lives in the title row only
 			if (not single_graph)
-				graph_lower = Draw::Graph{width - b_width - 3, graph_low_height, "cpu", cpu.cpu_percent.at(graph_lo_field), graph_symbol, Config::getB("cpu_invert_lower"), true};
+				graph_lower = Draw::Graph{width - 2, graph_low_height, "cpu", cpu.cpu_percent.at(graph_lo_field), graph_symbol, Config::getB("cpu_invert_lower"), true};
 			if (mid_line) {
 				auto upper_text = (graph_up_field == "total" and graph_lo_field == "gpu" ? "cpu"s : graph_up_field);
 				out += Mv::to(y + graph_up_height + 1, x) + Fx::ub + Theme::c("cpu_box") + Symbols::div_left + Theme::c("div_line")
-					+ Symbols::h_line * (width - b_width - 2) + Symbols::div_right
-					+ Mv::to(y + graph_up_height + 1, x + ((width - b_width) / 2) - ((upper_text.size() + graph_lo_field.size()) / 2) - 4)
+					+ Symbols::h_line * (width - 2) + Symbols::div_right
+					+ Mv::to(y + graph_up_height + 1, x + (width / 2) - ((upper_text.size() + graph_lo_field.size()) / 2) - 4)
 					+ Theme::c("main_fg") + upper_text + Mv::r(1) + "▲▼" + Mv::r(1) + graph_lo_field;
 			}
-			if (b_column_size > 0 or extra_width > 0) {
+			if (core_graph_width > 0) {
 				core_graphs.clear();
 				for (const auto& core_data : cpu.core_percent) {
-					core_graphs.emplace_back(5 * b_column_size + extra_width, 1, "cpu", core_data, graph_symbol);
+					core_graphs.emplace_back(core_graph_width, 1, "cpu", core_data, graph_symbol);
 				}
 			}
 			if (show_temps) {
@@ -559,7 +610,25 @@ namespace Cpu {
 		}
 
 		//? Draw battery if enabled and present
-		if (Config::getB("show_battery") and has_battery and width >= 100) {
+		if (Draw::bar_height > 0) {
+			//? Battery goes into the title bar, just left of the clock
+			Draw::bar_battery.clear();
+			Draw::bar_battery_len = 0;
+			if (Config::getB("show_battery") and has_battery and Term::width >= 100) {
+				static Draw::Meter bar_bat_meter {10, "cpu", true};
+				static const unordered_flat_map<string, string> bat_symbols = {
+					{"charging", "▲"}, {"discharging", "▼"}, {"full", "■"}, {"unknown", "○"}
+				};
+				const auto& [percent, seconds, status] = current_bat;
+				const string str_time = (seconds > 0 ? sec_to_dhms(seconds, true, true) : "");
+				const string str_percent = to_string(percent) + '%';
+				const auto& bat_symbol = bat_symbols.at((bat_symbols.contains(status) ? status : "unknown"));
+				Draw::bar_battery = Theme::c("title") + Fx::b + "BAT" + bat_symbol + ' ' + str_percent + Fx::ub + ' ' + bar_bat_meter(percent) + Fx::b
+					+ (not str_time.empty() ? ' ' + Theme::c("title") + str_time : "") + Fx::ub;
+				Draw::bar_battery_len = 3 + 1 + 1 + (int)str_percent.size() + 1 + 10 + (str_time.empty() ? 0 : 1 + (int)ulen(str_time));
+			}
+		}
+		else if (Config::getB("show_battery") and has_battery and width >= 100) {
 			static int old_percent = 0;
 			static long old_seconds = 0;
 			static string old_status;
@@ -580,8 +649,8 @@ namespace Cpu {
 				const string str_time = (seconds > 0 ? sec_to_dhms(seconds, true, true) : "");
 				const string str_percent = to_string(percent) + '%';
 				const auto& bat_symbol = bat_symbols.at((bat_symbols.contains(status) ? status : "unknown"));
-				const int current_len = 11 + str_time.size() + str_percent.size() + to_string(Config::getI("update_ms")).size();
-				const int current_pos = x + width - current_len - 18;
+				const int current_len = 11 + str_time.size() + str_percent.size();
+				const int current_pos = x + width - current_len - 4 - 32; //? Leaves room for the clock/temperature field in the corner
 
 				if ((bat_pos != current_pos or bat_len != current_len) and bat_pos > 0 and not redraw)
 					out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
@@ -611,21 +680,13 @@ namespace Cpu {
 				upstr.resize(upstr.size() - 3);
 				upstr = trans(upstr);
 			}
-			out += Mv::to(y + (single_graph or not Config::getB("cpu_invert_lower") ? 1 : height - 2), x + 2)
+			out += Mv::to(y + (single_graph or not Config::getB("cpu_invert_lower") ? 1 : graph_area_height), x + 2)
 				+ Theme::c("graph_text") + "up" + Mv::r(1) + upstr;
 		}
 
 		//? Cpu meter
 		out += Mv::to(b_y + 1, b_x + 1) + Theme::c("main_fg") + Fx::b + "CPU " + cpu_meter(cpu.cpu_percent.at("total").back())
 			+ Theme::g("cpu").at(clamp(cpu.cpu_percent.at("total").back(), 0ll, 100ll)) + rjust(to_string(cpu.cpu_percent.at("total").back()), 4) + Theme::c("main_fg") + '%';
-		if (show_temps) {
-			const auto [temp, unit] = celsius_to(cpu.temp.at(0).back(), temp_scale);
-			const auto& temp_color = Theme::g("temp").at(clamp(cpu.temp.at(0).back() * 100 / cpu.temp_max, 0ll, 100ll));
-			if (b_column_size > 1 or b_columns > 1)
-				out += ' ' + Theme::c("inactive_fg") + graph_bg * 5 + Mv::l(5) + temp_color
-					+ temp_graphs.at(0)(cpu.temp.at(0), data_same or redraw);
-			out += rjust(to_string(temp), 4) + Theme::c("main_fg") + unit;
-		}
 		out += Theme::c("div_line") + Symbols::v_line;
 
 		} catch (const std::exception& e) { throw std::runtime_error("graphs, clock, meter : " + (string)e.what()); }
@@ -633,11 +694,11 @@ namespace Cpu {
 		//? Core text and graphs
 		int cx = 0, cy = 1, cc = 0, core_width = (b_column_size == 0 ? 2 : 3);
 		if (Shared::coreCount >= 100) core_width++;
-		for (const auto& n : iota(0, Shared::coreCount)) {
+		for (const auto& n : iota(0, (cores_hidden ? 0 : Shared::coreCount))) {
 			out += Mv::to(b_y + cy + 1, b_x + cx + 1) + Theme::c("main_fg") + (Shared::coreCount < 100 ? Fx::b + 'C' + Fx::ub : "")
 				+ ljust(to_string(n), core_width);
-			if (b_column_size > 0 or extra_width > 0)
-				out += Theme::c("inactive_fg") + graph_bg * (5 * b_column_size + extra_width) + Mv::l(5 * b_column_size + extra_width)
+			if (core_graph_width > 0)
+				out += Theme::c("inactive_fg") + graph_bg * core_graph_width + Mv::l(core_graph_width)
 					+ core_graphs.at(n)(cpu.core_percent.at(n), data_same or redraw);
 			
 			out += Theme::g("cpu").at(clamp(cpu.core_percent.at(n).back(), 0ll, 100ll));
@@ -656,12 +717,12 @@ namespace Cpu {
 
 			if ((++cy > ceil((double)Shared::coreCount / b_columns) or cy == b_height - 2) and n != Shared::coreCount - 1) {
 				if (++cc >= b_columns) break;
-				cy = 1; cx = (b_width / b_columns) * cc;
+				cy = 1; cx = b_col_width * cc;
 			}
 		}
 
 		//? Load average
-		if (cy < b_height - 2 and cc <= b_columns) {
+		if (not cores_hidden and cy < b_height - 2 and cc <= b_columns) {
 			string lavg_pre;
 			int sep = 1;
 			if (b_column_size == 2) { lavg_pre = "Load AVG:"; sep = 3; }
@@ -674,10 +735,28 @@ namespace Cpu {
 			cy++;
 		}
 
-		//? Cpu clock
-		if (not cpuHz.empty()) {
-			out += Mv::to(b_y, b_x + b_width - 10) + Fx::ub + Theme::c("div_line") + Symbols::h_line * (7 - cpuHz.size())
-				+ Symbols::title_left + Fx::b + Theme::c("title") + cpuHz + Fx::ub + Theme::c("div_line") + Symbols::title_right;
+		//? Overall clock speed and temperature in the upper right of the title row, matching the gpu box
+		if (not cpuHz.empty() or show_temps) {
+			const int info_y = cpu_bottom ? y + height - 1 : y;
+			const int field_w = min(30, width - 30);
+			string text;
+			int text_len = 2;
+			if (not cpuHz.empty()) {
+				text += Theme::c("title") + Fx::b + "Clock " + Theme::c("main_fg") + Fx::ub + cpuHz;
+				text_len += 6 + (int)cpuHz.size();
+			}
+			if (show_temps) {
+				const auto [temp, unit] = celsius_to(cpu.temp.at(0).back(), temp_scale);
+				const string temp_text = to_string(temp) + unit;
+				if (not text.empty()) { text += "  "; text_len += 2; }
+				text += Theme::c("title") + Fx::b + "Temp " + Fx::ub
+					+ Theme::g("temp").at(clamp(cpu.temp.at(0).back() * 100 / cpu.temp_max, 0ll, 100ll)) + temp_text;
+				text_len += 5 + (int)ulen(temp_text);
+			}
+			if (field_w >= text_len) {
+				out += Mv::to(info_y, x + width - 1 - field_w) + Theme::c("cpu_box") + Fx::ub + Symbols::h_line * field_w
+					+ Mv::to(info_y, x + width - 1 - text_len) + title_left + text + title_right;
+			}
 		}
 
 		redraw = false;
@@ -702,31 +781,49 @@ namespace Gpu {
 			const string message = not Config::getB("show_gpu") ? "GPU monitoring disabled" : "GPU unavailable (requires LHM)";
 			return box + Mv::to(y + 2, x + 2) + Theme::c("main_fg") + uresize(message, width - 4) + Fx::reset;
 		}
-		const int stats_width = min(32, width - 10);
-		const int stats_x = x + width - stats_width - 1;
-		const int stats_y = y + (height - 6) / 2;
+		//? Statistics box sits beneath the load graph as a single row: load on the left, VRAM on the right.
+		//? Clock and temperature live in the top border, next to the panel title.
+		const int stats_height = 3;
+		const int stats_width = width - 2;
+		const int stats_x = x + 1;
+		const int stats_y = y + height - 1 - stats_height;
+		const int graph_height = height - 2 - stats_height;
+		const int col_width = (stats_width - 2) / 2;
 		string out;
 		if (redraw) {
 			out = box;
 			const string symbol = Config::getB("tty_mode") ? "tty" : Config::getS("graph_symbol_gpu");
-			load_graph = Draw::Graph{width - stats_width - 3, height - 2, "cpu", usage, symbol};
-			load_meter = Draw::Meter{stats_width - 13, "cpu"};
+			load_graph = Draw::Graph{width - 2, graph_height, "cpu", usage, symbol};
+			load_meter = Draw::Meter{max(3, col_width - 11), "cpu"}; //? One column of air before the VRAM text
 		}
 		out += Mv::to(y + 1, x + 1) + load_graph(usage, data_same or redraw);
-		// Redraw the compact statistics box so shorter clock and VRAM strings cannot leave stale text.
-		out += Draw::createBox(stats_x, stats_y, stats_width, 6, "", true, uresize(Cpu::gpu_name, stats_width - 4));
+		// Redraw the compact statistics box so shorter VRAM strings cannot leave stale text.
+		out += Draw::createBox(stats_x, stats_y, stats_width, stats_height, "", true, uresize(Cpu::gpu_name, stats_width - 4));
+
+		//? Clock and temperature in the upper right of the top border. The field is wiped first so a shorter reading leaves nothing behind.
 		const auto [temp, unit] = celsius_to(cpu.gpu_temp.back(), Config::getS("temp_scale"));
+		const bool has_temp = cpu.gpu_temp.back() > 0;
+		const int field_w = min(30, width - 14);
+		if (field_w >= 12) {
+			const string clock = Cpu::gpu_clock.empty() ? "N/A" : Cpu::gpu_clock;
+			const string temp_text = has_temp ? to_string(temp) + unit : "N/A";
+			int text_len = 2 + 6 + (int)ulen(clock) + 2 + 5 + (int)ulen(temp_text);
+			const bool show_clock = text_len <= field_w;
+			if (not show_clock) text_len = 2 + 5 + (int)ulen(temp_text);
+			out += Mv::to(y, x + width - 1 - field_w) + Theme::c("cpu_box") + Fx::ub + Symbols::h_line * field_w;
+			out += Mv::to(y, x + width - 1 - text_len) + Theme::c("cpu_box") + Symbols::title_left;
+			if (show_clock) out += Theme::c("title") + Fx::b + "Clock " + Theme::c("main_fg") + Fx::ub + clock + "  ";
+			out += Theme::c("title") + Fx::b + "Temp " + Fx::ub
+				+ (has_temp ? Theme::g("temp").at(clamp(cpu.gpu_temp.back(), 0ll, 100ll)) : Theme::c("main_fg")) + temp_text
+				+ Theme::c("cpu_box") + Symbols::title_right;
+		}
+
 		const int load = static_cast<int>(clamp(usage.back(), 0ll, 100ll));
-		out += Theme::c("main_fg") + Mv::to(stats_y + 1, stats_x + 2) + "Clock "
-			+ uresize(Cpu::gpu_clock.empty() ? "N/A" : Cpu::gpu_clock, stats_width - 9)
-			+ Mv::to(stats_y + 2, stats_x + 2) + "Temp  "
-			+ Theme::g("temp").at(clamp(cpu.gpu_temp.back(), 0ll, 100ll)) + to_string(temp) + unit
-			+ Theme::c("main_fg") + Mv::to(stats_y + 3, stats_x + 2) + "Load "
-			+ load_meter(load) + rjust(to_string(load) + "%", 5);
 		const auto total = mem.stats.at("gpu_total");
 		const string vram = total == 0 ? "N/A" : floating_humanizer(mem.stats.at("gpu_used"), true)
 			+ " / " + floating_humanizer(total, true);
-		out += Theme::c("main_fg") + Mv::to(stats_y + 4, stats_x + 2) + "VRAM " + uresize(vram, stats_width - 9);
+		out += Theme::c("main_fg") + Mv::to(stats_y + 1, stats_x + 2) + "Load " + load_meter(load) + rjust(to_string(load) + "%", 5)
+			+ Mv::to(stats_y + 1, stats_x + 2 + col_width) + "VRAM " + uresize(vram, col_width - 6);
 		redraw = false;
 		return out + Fx::reset;
 	}
@@ -736,46 +833,185 @@ namespace Disk {
 	int x = 1, y = 1, width = 0, height = 0;
 	bool shown = false, redraw = true;
 	string box;
-	unordered_flat_map<string, Draw::Graph> graphs;
+	string selected = "All";
+
+	namespace {
+		Draw::Graph read_graph, write_graph;
+		long long io_scale = 0;
+		string io_key;
+
+		//? Sum every disk's history element wise, aligned on the newest sample
+		deque<long long> combine(const Mem::mem_info& mem, const bool write) {
+			deque<long long> total;
+			for (const auto& mount : mem.disks_order) {
+				if (not mem.disks.contains(mount)) continue;
+				const auto& history = write ? mem.disks.at(mount).io_write : mem.disks.at(mount).io_read;
+				if (history.size() > total.size()) total.insert(total.begin(), history.size() - total.size(), 0);
+				for (size_t i = 0; i < history.size(); i++)
+					total[total.size() - 1 - i] += history[history.size() - 1 - i];
+			}
+			return total;
+		}
+
+		//? Read/write graphs in the style of the net box: reads above, writes mirrored below, details box on the right
+		string draw_io(const int rx, const int ry, const int rw, const int rh, const deque<long long>& rd, const deque<long long>& wr,
+				const uint64_t total_read, const uint64_t total_write, const bool force, const bool data_same) {
+			if (rw < 6 or rh < 2 or rd.empty() or wr.empty()) return "";
+			string out;
+			const string symbol = Config::getB("tty_mode") ? "tty" : Config::getS("graph_symbol_net");
+			const bool details = rh >= 4 and rw >= 34;
+			const int b_height = rh >= 9 ? 9 : rh;
+			//? Just wide enough for "▼ 999 Byte/s" (or "▼ Total: 999 GiB" when the Top/Total lines are shown), plus the borders and a little air
+			const int b_width = details ? (b_height - 2 >= 4 ? 20 : 16) : 0;
+			const int graph_width = rw - b_width;
+			const int up_height = (rh + 1) / 2, down_height = rh - up_height;
+
+			//? Scale both graphs together, only rebuilding them when the peak moves far enough to matter
+			const long long floor_scale = 1ll << 20;
+			const long long peak = max({ *rng::max_element(rd), *rng::max_element(wr), floor_scale });
+			const bool invert = Config::getB("disk_invert_lower");
+			const string key = to_string(rx) + ',' + to_string(ry) + ',' + to_string(rw) + ',' + to_string(rh) + selected + symbol + (invert ? "i" : "n");
+			const bool rebuild = force or key != io_key or peak > io_scale or peak * 4 < io_scale;
+			if (rebuild) {
+				io_key = key;
+				io_scale = peak;
+				read_graph = Draw::Graph{graph_width, up_height, "download", rd, symbol, false, true, io_scale};
+				write_graph = Draw::Graph{graph_width, down_height, "upload", wr, symbol, invert, true, io_scale};
+			}
+
+			out += Fx::ub + Mv::to(ry, rx) + read_graph(rd, data_same or rebuild)
+				+ Mv::to(ry + up_height, rx) + write_graph(wr, data_same or rebuild);
+			out += Mv::to(ry, rx) + Theme::c("graph_text") + floating_humanizer(io_scale, true)
+				+ Mv::to(ry + rh - 1, rx) + floating_humanizer(io_scale, true);
+
+			const string read_speed = floating_humanizer(rd.back(), false, 0, false, true);
+			const string write_speed = floating_humanizer(wr.back(), false, 0, false, true);
+			if (not details) {
+				//? Too narrow for the details box, overlay the current speeds on the graphs instead
+				const string r = "▼ " + read_speed, w = "▲ " + write_speed;
+				out += Theme::c("main_fg") + Mv::to(ry, rx + rw - (int)ulen(r)) + r + Mv::to(ry + rh - 1, rx + rw - (int)ulen(w)) + w;
+				return out;
+			}
+
+			const int b_x = rx + rw - b_width, b_y = ry + (rh - b_height) / 2;
+			out += Draw::createBox(b_x, b_y, b_width, b_height, "", false, "read", "write");
+			const int content = b_height - 2, text_width = b_width - 2;
+			const int lines = content >= 6 ? 3 : (content >= 4 ? 2 : 1);
+			int cy = 0;
+			for (const bool is_write : {false, true}) {
+				const auto& history = is_write ? wr : rd;
+				const string symbol_char = is_write ? "▲ " : "▼ ";
+				const string top = floating_humanizer(*rng::max_element(history), false, 0, false, true);
+				const string total = floating_humanizer(is_write ? total_write : total_read);
+				out += Theme::c("main_fg") + Fx::ub + Mv::to(b_y + 1 + cy++, b_x + 1)
+					+ uresize(symbol_char + (is_write ? write_speed : read_speed), text_width);
+				if (lines == 3) out += Mv::to(b_y + 1 + cy++, b_x + 1) + uresize(symbol_char + "Top: " + rjust(top, text_width - 8), text_width);
+				if (lines >= 2) out += Mv::to(b_y + 1 + cy++, b_x + 1) + uresize(symbol_char + "Total: " + rjust(total, text_width - 10), text_width);
+			}
+			return out;
+		}
+
+		//? List disks with usage meters, using as many lines per disk as will fit
+		string draw_usage_list(const Mem::mem_info& mem, const int lx, const int ly, const int lw, const int lh) {
+			string out;
+			vector<string> mounts;
+			for (const auto& mount : mem.disks_order) if (mem.disks.contains(mount)) mounts.push_back(mount);
+			if (mounts.empty()) return Mv::to(ly, lx) + Theme::c("main_fg") + "No disks detected";
+			const int n = mounts.size();
+			const int per_disk = (3 * n <= lh ? 3 : (2 * n <= lh ? 2 : 1));
+			int line = 0;
+			for (const auto& mount : mounts) {
+				if (line + per_disk > lh) break;
+				const auto& disk = mem.disks.at(mount);
+				const string pct = rjust(to_string(disk.used_percent) + "%", 5);
+				if (per_disk == 1) {
+					Draw::Meter meter{max(1, lw - 4 - 5), "used"};
+					out += Mv::to(ly + line++, lx) + Theme::c("title") + Fx::b + ljust(uresize(mount, 4), 4) + Fx::ub
+						+ meter(disk.used_percent) + Theme::c("main_fg") + pct;
+					continue;
+				}
+				out += Mv::to(ly + line++, lx) + Theme::c("title") + Fx::b
+					+ ljust(uresize(mount + " " + disk.name, lw - 9), lw - 9) + rjust(floating_humanizer(disk.total, true), 9) + Fx::ub;
+				Draw::Meter meter{max(1, lw - 5 - 5), "used"};
+				out += Mv::to(ly + line++, lx) + Theme::c("main_fg") + "Used " + meter(disk.used_percent) + Theme::c("main_fg") + pct;
+				if (per_disk == 3)
+					out += Mv::to(ly + line++, lx) + Theme::c("main_fg") + uresize("Free " + floating_humanizer(disk.free, true), lw);
+			}
+			return out;
+		}
+	}
 
 	string draw(const Mem::mem_info& mem, const bool force_redraw, const bool data_same) {
 		if (Runner::stopping) return "";
 		if (force_redraw) redraw = true;
+		if (selected != "All" and not mem.disks.contains(selected)) selected = "All";
+		const bool all = (selected == "All");
+
 		string out = box;
-		Draw::Meter meter{width - 16, "used"};
-		const bool io_mode = Config::getB("io_mode");
-		out += Mv::to(y, x + width - 6) + Theme::c("mem_box") + Symbols::title_left
-			+ Theme::c("hi_fg") + "i" + Theme::c("title") + "o" + Theme::c("mem_box") + Symbols::title_right;
-		Input::mouse_mappings["i"] = {y, x + width - 5, 1, 2};
-		int line = 1;
-		if (redraw) graphs.clear();
-		for (const auto& mount : mem.disks_order) {
-			if (line + 1 >= height - 1) break;
-			if (not mem.disks.contains(mount)) continue;
-			const auto& disk = mem.disks.at(mount);
-			const string total = floating_humanizer(disk.total, true);
-			out += Mv::to(y + line++, x + 2) + Theme::c("title") + Fx::b
-				+ ljust(uresize(mount + " " + disk.name, width - 15), width - 15)
-				+ rjust(total, 10) + Fx::ub + Theme::c("main_fg");
-			out += Mv::to(y + line++, x + 2) + "Used " + meter(disk.used_percent)
-				+ Theme::c("main_fg") + rjust(to_string(disk.used_percent) + "%", 5);
-			if (line < height - 1) {
-				const string detail = "Free " + floating_humanizer(disk.free, true)
-					+ (disk.io_read.empty() or disk.io_write.empty() ? "" : "  R " + floating_humanizer(disk.io_read.back(), true)
-						+ "/s W " + floating_humanizer(disk.io_write.back(), true) + "/s");
-				out += Mv::to(y + line++, x + 2) + uresize(detail, width - 4);
-			}
-			if (io_mode and line < height - 1 and not disk.io_read.empty() and not disk.io_write.empty()) {
-				const string key = mount + "_io";
-				if (not graphs.contains(key)) {
-					const string symbol = Config::getB("tty_mode") ? "tty" : Config::getS("graph_symbol_mem");
-					graphs[key] = Draw::Graph{width - 4, 1, "available", {}, symbol, false, false, 100ll << 20};
-				}
-				out += Mv::to(y + line++, x + 2) + graphs.at(key)({disk.io_read.back() + disk.io_write.back()}, data_same or redraw);
+		const int inner_w = width - 2, inner_h = height - 2;
+
+		//? Disk selector in the title
+		const string label = (all ? "All" : selected);
+		const int label_len = 2 + (int)ulen(label);
+		if (width > label_len + 14) {
+			const int pos = x + width - label_len - 3;
+			out += Mv::to(y, pos) + Theme::c("mem_box") + Symbols::title_left + Theme::c("hi_fg") + Fx::b + "v"
+				+ Theme::c("title") + ' ' + label + Fx::ub + Theme::c("mem_box") + Symbols::title_right;
+			Input::mouse_mappings["v"] = {y, pos + 1, 1, label_len};
+		}
+
+		if (mem.disks_order.empty()) {
+			out += Mv::to(y + 2, x + 2) + Theme::c("main_fg") + "No disks detected";
+			redraw = false;
+			return out + Fx::reset;
+		}
+
+		deque<long long> read_history, write_history;
+		uint64_t total_read = 0, total_write = 0;
+		if (all) {
+			read_history = combine(mem, false);
+			write_history = combine(mem, true);
+			for (const auto& [mount, disk] : mem.disks) {
+				total_read += disk.old_io.at(0);
+				total_write += disk.old_io.at(1);
 			}
 		}
-		if (mem.disks_order.empty())
-			out += Mv::to(y + 2, x + 2) + Theme::c("main_fg") + "No disks detected";
+		else {
+			const auto& disk = mem.disks.at(selected);
+			read_history = disk.io_read;
+			write_history = disk.io_write;
+			total_read = disk.old_io.at(0);
+			total_write = disk.old_io.at(1);
+		}
+
+		if (all and inner_w >= 56) {
+			//? Condensed view: usage on the left, combined I/O graphs on the right
+			const int left_w = inner_w / 2 - 1;
+			const int divider = x + 1 + left_w;
+			out += Mv::to(y, divider) + Theme::c("mem_box") + Symbols::div_up + Mv::to(y + height - 1, divider) + Symbols::div_down + Theme::c("div_line");
+			for (const auto i : iota(1, height - 1)) out += Mv::to(y + i, divider) + Symbols::v_line;
+			out += draw_usage_list(mem, x + 2, y + 1, left_w - 1, inner_h);
+			out += draw_io(divider + 1, y + 1, x + width - 1 - (divider + 1), inner_h, read_history, write_history, total_read, total_write, redraw, data_same);
+		}
+		else if (all) {
+			//? Too narrow to sit side by side, stack them
+			const int list_h = max(1, min((int)mem.disks_order.size() * 2, inner_h / 2));
+			out += draw_usage_list(mem, x + 2, y + 1, inner_w - 2, list_h);
+			out += draw_io(x + 1, y + 1 + list_h, inner_w, inner_h - list_h, read_history, write_history, total_read, total_write, redraw, data_same);
+		}
+		else {
+			//? Single disk: usage on top, its read/write graphs beneath
+			const auto& disk = mem.disks.at(selected);
+			const int usage_h = (inner_h >= 8 ? 3 : 2);
+			const string pct = rjust(to_string(disk.used_percent) + "%", 5);
+			Draw::Meter meter{max(1, inner_w - 2 - 5 - 5), "used"};
+			out += Mv::to(y + 1, x + 2) + Theme::c("title") + Fx::b
+				+ ljust(uresize(selected + " " + disk.name, inner_w - 13), inner_w - 13) + rjust(floating_humanizer(disk.total, true), 9) + Fx::ub;
+			out += Mv::to(y + 2, x + 2) + Theme::c("main_fg") + "Used " + meter(disk.used_percent) + Theme::c("main_fg") + pct;
+			if (usage_h == 3)
+				out += Mv::to(y + 3, x + 2) + Theme::c("main_fg") + uresize("Free " + floating_humanizer(disk.free, true), inner_w - 2);
+			out += draw_io(x + 1, y + 1 + usage_h, inner_w, inner_h - usage_h, read_history, write_history, total_read, total_write, redraw, data_same);
+		}
 		redraw = false;
 		return out + Fx::reset;
 	}
@@ -785,7 +1021,7 @@ namespace Mem {
 	int width_p = 45, height_p = 36;
 	int min_width = 36, min_height = 10;
 	int x = 1, y, width = 20, height;
-	int mem_width, disks_width, divider, item_height, mem_size, mem_meter, graph_height, disk_meter;
+	int mem_width, disks_width, divider, item_height, mem_size, mem_meter, graph_height, disk_meter, mem_extra = 0;
 	int disks_io_h = 0;
 	int disks_io_half = 0;
 	bool shown = true, redraw = true;
@@ -804,9 +1040,25 @@ namespace Mem {
 		auto& show_io_stat = Config::getB("show_io_stat");
 		auto& io_mode = Config::getB("io_mode");
 		auto& io_graph_combined = Config::getB("io_graph_combined");
-		auto& use_graphs = Config::getB("mem_graphs");
+		const string& view = Config::getS("mem_view");
+		const bool bar_view = (view == "bar" and mem_size > 2);
+		const bool combined = (view == "combined");
+		const bool lines_view = (view == "default" or view == "block");
+		const bool use_graphs = Config::getB("mem_graphs") or bar_view;
 		auto& tty_mode = Config::getB("tty_mode");
-		auto& graph_symbol = (tty_mode ? "tty" : Config::getS("graph_symbol_mem"));
+		const string graph_symbol = (tty_mode ? "tty"s : (view == "block" ? "block"s : Config::getS("graph_symbol_mem")));
+		const int bar_width = max(3, mem_width - 29);
+		//? Spare rows that do not divide evenly between the items go to the first items as extra graph rows
+		auto extra_for = [&](const string& name) {
+			if (mem_size <= 2 or not use_graphs or mem_extra <= 0 or combined) return 0;
+			int idx = 0;
+			for (const string n : { "used", "available", "cached", "commit", "page_used" }) {
+				const bool enabled = (n == "page_used" ? (show_swap and has_swap) : Config::getB("mem_show_" + n));
+				if (n == name) return (enabled and idx < mem_extra) ? 1 : 0;
+				if (enabled) idx++;
+			}
+			return 0;
+		};
 		auto& graph_bg = Symbols::graph_symbols.at((graph_symbol == "default" ? Config::getS("graph_symbol") + "_up" : graph_symbol + "_up")).at(6);
 		string out;
 		out.reserve(height * width);
@@ -822,19 +1074,20 @@ namespace Mem {
 
 			//? Mem graphs and meters
 			
+			const int history_width = (bar_view ? mem_width - 2 : mem_meter);
 			for (const string name : { "used", "available", "cached", "commit" }) {
 				const string color = (name == "commit" ? "available" : name == "available" ? "free" : name);
 				if (use_graphs)
-					mem_graphs[name] = Draw::Graph{mem_meter, graph_height, color, mem.percent.at(name), graph_symbol};
-				else
-					mem_meters[name] = Draw::Meter{ mem_meter, color };
+					mem_graphs[name] = Draw::Graph{history_width, graph_height + extra_for(name), color, mem.percent.at(name), graph_symbol};
+				if (not use_graphs or bar_view)
+					mem_meters[name] = Draw::Meter{ bar_view ? bar_width : mem_meter, color };
 			}
 
 			if (show_swap and has_swap) {
 				if (use_graphs)
-					mem_graphs["page_used"] = Draw::Graph{mem_meter, graph_height, "cpu", mem.percent.at("page_used"), graph_symbol};
-				else
-					mem_meters["page_used"] = Draw::Meter{mem_meter, "cpu"};
+					mem_graphs["page_used"] = Draw::Graph{history_width, graph_height + extra_for("page_used"), "cpu", mem.percent.at("page_used"), graph_symbol};
+				if (not use_graphs or bar_view)
+					mem_meters["page_used"] = Draw::Meter{bar_view ? bar_width : mem_meter, "cpu"};
 			}
 
 			//? Disk meters and io graphs
@@ -896,22 +1149,32 @@ namespace Mem {
 		}
 
 		//? Memory
-		int cx = 1, cy = 1;
+		const bool show_total = Config::getB("mem_show_total");
+		int cx = 1, cy = (show_total ? 1 : 0);
 		string divider = (graph_height > 0 ? Mv::l(2) + Theme::c("mem_box") + Symbols::div_left + Theme::c("div_line") + Symbols::h_line * (mem_width - 1)
 						+ (show_disks ? "" : Theme::c("mem_box")) + Symbols::div_right + Mv::l(mem_width - 1) + Theme::c("main_fg") : "");
 		string up = (graph_height >= 2 ? Mv::l(mem_width - 2) + Mv::u(graph_height - 1) : "");
 		bool big_mem = mem_width > 21;
 
-		out += Mv::to(y + 1, x + 2) + Theme::c("title") + Fx::b + "Total:" + rjust(floating_humanizer(Mem::totalMem), mem_width - 9) + Fx::ub + Theme::c("main_fg");
-		vector<string> comb_names = {"used", "available", "cached", "commit"};
+		if (show_total)
+			out += Mv::to(y + 1, x + 2) + Theme::c("title") + Fx::b + "Total:" + rjust(floating_humanizer(Mem::totalMem), mem_width - 9) + Fx::ub + Theme::c("main_fg");
+		vector<string> comb_names;
+		for (const string name : { "used", "available", "cached", "commit" })
+			if (Config::getB("mem_show_" + name)) comb_names.push_back(name);
 		if (show_swap and has_swap) comb_names.insert(comb_names.end(), { "page_used" });
+		if (combined) comb_names.clear();
+		const bool separators = (graph_height > 0 and mem_size > 2 and lines_view);
 		for (const auto& name : comb_names) {
 			if (cy > height - 4) break;
 			string title;
-			if (name == "page_used") {
+			if (name == "page_used" and bar_view) {
+				//? Bar view treats the page file like any other item: one label row with the bar, then its graph
+				title = "Page+Virt";
+			}
+			else if (name == "page_used") {
 				if (cy > height - 5) break;
-				if (cy > 0 and height - cy > 6) {
-					if (graph_height > 0) out += Mv::to(y + 1 + cy, x + 1 + cx) + divider;
+				if (cy > 0 and (mem_size > 2 or height - cy > 6)) {
+					if (graph_height > 0 and lines_view) out += Mv::to(y + 1 + cy, x + 1 + cx) + divider;
 					cy += 1;
 				}
 				out += Mv::to(y + 1 + cy, x + 1 + cx) + Theme::c("title") + Fx::b + (mem.pagevirt ? "Page+Virt:" : "Pagefiles:")
@@ -925,20 +1188,94 @@ namespace Mem {
 			const string humanized = floating_humanizer(mem.stats.at(name));
 			const int offset = max(0, divider.empty() ? 9 - (int)humanized.size() : 0);
 			const string graphics = (use_graphs ? mem_graphs.at(name)(mem.percent.at(name), redraw or data_same) : mem_meters.at(name)(mem.percent.at(name).back()));
+			const int gh = (graph_height > 0 ? graph_height + extra_for(name) : 0);
+			const string up_i = (gh >= 2 ? Mv::l(mem_width - 2) + Mv::u(gh - 1) : "");
+			const string bar = (bar_view ? mem_meters.at(name)(mem.percent.at(name).back()) : "");
 			if (mem_size > 2) {
-				out += Mv::to(y+1+cy, x+1+cx) + divider + title.substr(0, big_mem ? 10 : 5) + ":"
+				//? Separator sits on its own row above the label so it never runs through the text
+				if (separators and name != "page_used" and cy > 0) {
+					out += Mv::to(y+1+cy, x+1+cx) + divider;
+					cy++;
+				}
+				out += Mv::to(y+1+cy, x+1+cx) + title.substr(0, big_mem ? 10 : 5) + ":"
 					+ Mv::to(y+1+cy, x+cx + mem_width - 2 - humanized.size()) + (divider.empty() ? Mv::l(offset) + string(" ") * offset + humanized : trans(humanized))
-					+ Mv::to(y+2+cy, x+cx + (graph_height >= 2 ? 0 : 1)) + graphics + up + rjust(to_string(mem.percent.at(name).back()) + "%", 4);
-				cy += (graph_height == 0 ? 2 : graph_height + 1);
+					+ (bar_view
+						? Mv::to(y+1+cy, x+12+cx) + bar + Theme::c("main_fg") + rjust(to_string(mem.percent.at(name).back()) + "%", 5)
+							+ Mv::to(y+2+cy, x+1+cx) + graphics
+						: Mv::to(y+2+cy, x+cx + (gh >= 2 ? 0 : 1)) + graphics + up_i + rjust(to_string(mem.percent.at(name).back()) + "%", 4));
+				cy += (gh == 0 ? 2 : gh + 1);
 			}
 			else {
-				out += Mv::to(y+1+cy, x+1+cx) + ljust(title, (mem_size > 1 ? 5 : 1)) + (graph_height >= 2 ? "" : " ")
+				out += Mv::to(y+1+cy, x+1+cx) + ljust(title, (mem_size > 1 ? 5 : 1)) + (gh >= 2 ? "" : " ")
 					+ graphics + Theme::c("title") + rjust(humanized, (mem_size > 1 ? 9 : 7));
-				cy += (graph_height == 0 ? 1 : graph_height);
+				cy += (gh == 0 ? 1 : gh);
 			}
 		}
-		if (graph_height > 0 and cy < height - 2)
+		if (graph_height > 0 and not separators and lines_view and not combined and cy < height - 2)
 			out += Mv::to(y+1+cy, x+1+cx) + divider;
+		if (combined and mem_size > 2) {
+			//? One stacked history graph (used + cached) with a legend underneath
+			std::vector<std::pair<string, string>> items;
+			for (const string name : { "used", "available", "cached", "commit" })
+				if (Config::getB("mem_show_" + name)) items.emplace_back(name, name);
+			if (show_swap and has_swap) items.emplace_back("page_used", "page_used");
+			const bool two_cols = (mem_width >= 44);
+			const int legend_rows = (two_cols ? ((int)items.size() + 1) / 2 : (int)items.size());
+			const int avail_rows = height - 2 - cy;
+			int g_rows = max(2, avail_rows - legend_rows - 1);
+			const int g_cols = mem_width - 1;
+			auto to_bg = [](string c) { auto i = c.find("38;"); if (i != string::npos) c.replace(i, 3, "48;"); return c; };
+			const string col_used = Theme::g("used").at(75), col_cached = Theme::g("cached").at(75);
+			const string bg_used = to_bg(col_used), bg_cached = to_bg(col_cached);
+			const auto& hu = mem.percent.at("used");
+			const auto& hc = mem.percent.at("cached");
+			const bool show_used = Config::getB("mem_show_used"), show_cached = Config::getB("mem_show_cached");
+			const bool fine_blocks = Config::getB("mem_fine_blocks");
+			static const array<string, 9> eighths = { " ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" };
+			for (int row = 0; row < g_rows; row++) {
+				string line = Mv::to(y + 1 + cy + row, x + 1);
+				string cur_fg, cur_bg;
+				for (int col = 0; col < g_cols; col++) {
+					const int idx = (int)hu.size() - g_cols + col;
+					long long u = 0, c = 0;
+					if (idx >= 0 and idx < (int)hu.size()) {
+						u = show_used ? hu[idx] : 0;
+						c = (show_cached and idx < (int)hc.size()) ? hc[idx] : 0;
+						c = max(0LL, min(c, 100 - u));
+					}
+					const int lvl_u = (int)round(u / 100.0 * g_rows * 8), lvl_t = (int)round((u + c) / 100.0 * g_rows * 8);
+					const int base = (g_rows - 1 - row) * 8;
+					int fu = max(0, min(8, lvl_u - base)), ft = max(0, min(8, lvl_t - base));
+					if (not fine_blocks) { fu = (fu + 2) / 4 * 4; ft = (ft + 2) / 4 * 4; }  //? half blocks only, the eighth blocks are missing from some fonts
+					string fg = col_used, bg = Term::bg, ch;
+					if (ft == 0) ch = " ";
+					else if (fu == 8) ch = "█";
+					else if (fu == 0) { fg = col_cached; ch = eighths[ft]; }
+					else { ch = eighths[fu]; if (ft > fu) bg = bg_cached; }
+					if (bg != cur_bg) { line += bg; cur_bg = bg; }
+					if (fg != cur_fg and ch != " ") { line += fg; cur_fg = fg; }
+					line += ch;
+				}
+				out += line + Fx::reset;
+			}
+			cy += g_rows;
+			if (cy < height - 2 and legend_rows > 0) {
+				const int col_w = two_cols ? (mem_width - 2) / 2 : mem_width - 2;
+				for (size_t i = 0; i < items.size(); i++) {
+					const auto& name = items[i].first;
+					const int lrow = two_cols ? (int)(i / 2) : (int)i;
+					const int lcol = two_cols ? (int)(i % 2) * col_w : 0;
+					if (cy + 1 + lrow > height - 3 + 1) break;
+					const string color = (name == "used" ? col_used : name == "cached" ? col_cached
+						: name == "available" ? Theme::g("free").at(75) : name == "commit" ? Theme::g("available").at(75) : Theme::g("cpu").at(75));
+					const string label = (name == "used" ? "Used:" : name == "available" ? "Avail:" : name == "cached" ? "Cached:" : name == "commit" ? "Commit:" : "Page:");
+					const string val = floating_humanizer(mem.stats.at(name));
+					const string pct = to_string(mem.percent.at(name).back()) + "%";
+					const string text = label + rjust(val, col_w - 4 - (int)label.size() - (int)pct.size() - 1) + " " + pct;
+					out += Mv::to(y + 1 + cy + lrow, x + 1 + lcol) + color + "■ " + Theme::c("main_fg") + uresize(text, col_w - 2);
+				}
+			}
+		}
 
 		//? Disks
 		if (show_disks) {
@@ -1071,7 +1408,7 @@ namespace Net {
 			if (net.bandwidth.at("download").empty() or net.bandwidth.at("upload").empty())
 				return out + Fx::reset;
 			graphs["download"] = Draw::Graph{width - b_width - 2, u_graph_height, "download", net.bandwidth.at("download"), graph_symbol, false, true, down_max};
-			graphs["upload"] = Draw::Graph{width - b_width - 2, d_graph_height, "upload", net.bandwidth.at("upload"), graph_symbol, true, true, up_max};
+			graphs["upload"] = Draw::Graph{width - b_width - 2, d_graph_height, "upload", net.bandwidth.at("upload"), graph_symbol, Config::getB("net_invert_lower"), true, up_max};
 
 			//? Interface selector and buttons
 
@@ -1704,6 +2041,7 @@ namespace Draw {
 		Gpu::shown = s_contains(boxes, "gpu");
 		Disk::shown = s_contains(boxes, "disk");
 		const bool rows_enabled = Config::getB("row_layout") or Gpu::shown or Disk::shown;
+		Draw::bar_height = rows_enabled ? Layout::bar_rows : 0;
 		if (rows_enabled) {
 			const auto rows = Layout::visible(Layout::parse(Config::getS("layout_rows")), boxes);
 			for (const auto& panel : Layout::arrange(rows, Proc::shown, Term::width, Term::height)) {
@@ -1738,33 +2076,42 @@ namespace Draw {
 				y = cpu_bottom ? Term::height - height + 1 : 1;
 			}
 
-			b_columns = max(1, (int)ceil((double)(Shared::coreCount + 1) / (height - 5)));
-			if (b_columns * 33 < width - (width / 3)) {
-				b_column_size = 2;
-				b_width = 33 * b_columns - (b_columns - 1);
+			//? Core/detail box spans the bottom of the panel, beneath the graphs. As many cores as fit are shown,
+			//? picking the roomiest column style that holds them all, else the most compact one.
+			const int inner_w = width - 2, inner_h = height - 2;
+			const bool show_temps = Config::getB("check_temp") and got_sensors;
+			const bool core_temps = show_temps and not cpu_temp_only and Config::getB("show_coretemp");
+			//? "auto" only lists cores while the graphs can keep about half of the box, "show" is greedier, "hide" drops them
+			const string& core_view = Config::getS("cpu_core_view");
+			const int min_graph = (core_view == "show" ? max(2, inner_h / 3) : max(4, (inner_h * 45 + 99) / 100));
+			const int rows_avail = max(1, inner_h - min_graph - 3);
+			cores_hidden = (core_view == "hide" or (core_view != "show" and rows_avail < 2));
+			const int cores = max(1, (int)Shared::coreCount);
+			const int style_width[3] = { core_temps ? 14 : 8, 20, 32 };
+			b_column_size = 0;
+			b_columns = max(1, min(cores, (inner_w - 1) / style_width[0]));
+			for (const int size : {2, 1}) {
+				const int fit = min(cores, (inner_w - 1) / style_width[size]);
+				if (fit >= 1 and fit * rows_avail >= cores) {
+					b_column_size = size;
+					b_columns = fit;
+					break;
+				}
 			}
-			else if (b_columns * 21 < width - (width / 3)) {
-				b_column_size = 1;
-				b_width = 21 * b_columns - (b_columns - 1);
-			}
-			else if (b_columns * 14 < width - (width / 3)) {
-				b_column_size = 0;
-			}
-			else {
-				b_columns = (width - width / 3) / 14;
-				b_column_size = 0;
-			}
+			if (cores_hidden) { b_column_size = 0; b_columns = 1; }
+			b_col_width = max(style_width[b_column_size], (inner_w - 1) / b_columns);
+			if (b_col_width * b_columns + 1 > inner_w) b_col_width = max(1, (inner_w - 1) / b_columns);
+			b_width = b_col_width * b_columns + 1;
 
-			if (b_column_size == 0) {
-				const bool core_temps = Config::getB("check_temp") and got_sensors
-					and not cpu_temp_only and Config::getB("show_coretemp");
-				b_width = (core_temps ? 14 : 8) * b_columns + 1;
-			}
-			b_width = max(23, b_width);
-			b_height = min(height - 2, (int)ceil((double)Shared::coreCount / b_columns) + 4);
+			//? Width left over for the per core graph once fixed text (name, percent, separator, temperature) is accounted for
+			const int fixed_text = (b_column_size == 2 ? 10 : (b_column_size == 1 ? 9 : 8));
+			const int temp_text = (core_temps ? (b_column_size == 2 ? 12 : 6) : 0);
+			core_graph_width = (cores_hidden ? 0 : max(0, b_col_width - fixed_text - temp_text));
 
-			b_x = x + width - b_width - 1;
-			b_y = y + ceil((double)(height - 2) / 2) - ceil((double)b_height / 2) + 1;
+			const int rows_needed = (int)ceil((double)cores / b_columns);
+			b_height = (cores_hidden ? 3 : min(rows_needed, rows_avail) + 3 + (rows_needed < rows_avail ? 1 : 0));
+			b_x = x + 1 + (inner_w - b_width) / 2;
+			b_y = y + height - 1 - b_height;
 
 			const bool bottom_title = cpu_bottom and not rows_enabled;
 			box = createBox(x, y, width, height, Theme::c("cpu_box"), true, (bottom_title ? "" : "cpu"), (bottom_title ? "cpu" : ""), 1);
@@ -1806,8 +2153,22 @@ namespace Draw {
 			else
 				mem_width = width - 1;
 
-			item_height = 4 + has_swap;
-			if (height - (2 + has_swap * 2) > 2 * item_height)
+			//? Only the enabled memory items take up space. In the roomy layout every item gets a separator row above
+			//? its label (when graphs are on), then its label row and its graph rows.
+			const int main_items = Config::getB("mem_show_used") + Config::getB("mem_show_available")
+				+ Config::getB("mem_show_cached") + Config::getB("mem_show_commit");
+			item_height = max(1, main_items + (int)has_swap);
+			const bool show_total = Config::getB("mem_show_total");
+			const int rows_free = height - 2 - (show_total ? 1 : 0);
+			const string& mem_view = Config::getS("mem_view");
+			const bool graphs_on = mem_graphs or mem_view == "bar";
+			const bool lines_view = (mem_view == "default" or mem_view == "block");
+			const int sep_rows = (graphs_on and lines_view) ? 1 : 0;
+			//? Without the total line there is nothing to separate the first item from, so its separator row is dropped
+			const int fixed_rows = main_items * (1 + sep_rows) + (has_swap ? (mem_view == "bar" ? 1 : 3) : 0)
+				- (not show_total ? (main_items > 0 ? sep_rows : (has_swap ? 1 : 0)) : 0);
+			const int roomy_leftover = rows_free - fixed_rows - (main_items + (int)has_swap);
+			if (roomy_leftover >= 0)
 				mem_size = 3;
 			else if (mem_width > 25)
 				mem_size = 2;
@@ -1817,12 +2178,20 @@ namespace Draw {
 			mem_meter = max(0, mem_width - (mem_size > 2 ? 7 : 18));
 			if (mem_size == 1) mem_meter += 6;
 
-			if (mem_graphs) {
-				graph_height = max(1, (int)round((double)((height - (1 + has_swap * 2)) - (mem_size == 3 ? 2 : 1) * item_height) / item_height));
+			if (mem_size == 3 and graphs_on) {
+				graph_height = 1 + max(0, roomy_leftover / item_height);
+				mem_extra = max(0, roomy_leftover % item_height);
 				if (graph_height > 1) mem_meter += 6;
 			}
-			else
+			else if (mem_graphs) {
+				mem_extra = 0;
+				graph_height = max(1, (int)round((double)((height - (1 + has_swap * 2)) - item_height) / item_height));
+				if (graph_height > 1) mem_meter += 6;
+			}
+			else {
+				mem_extra = 0;
 				graph_height = 0;
+			}
 
 			if (show_disks) {
 				disk_meter = max(-14, width - mem_width - 23);

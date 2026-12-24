@@ -385,6 +385,7 @@
     <ClCompile Include="src\btop_menu.cpp" />
     <ClCompile Include="src\btop_theme.cpp" />
     <ClCompile Include="src\btop_tools.cpp" />
+    <ClCompile Include="src\btop_igcl.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\robin_hood.h" />
@@ -394,6 +395,7 @@
     <ClInclude Include="src\btop_draw.hpp" />
     <ClInclude Include="src\btop_input.hpp" />
     <ClInclude Include="src\btop_layout.hpp" />
+    <ClInclude Include="src\btop_igcl.hpp" />
     <ClInclude Include="src\btop_menu.hpp" />
     <ClInclude Include="src\btop_shared.hpp" />
     <ClInclude Include="src\btop_theme.hpp" />

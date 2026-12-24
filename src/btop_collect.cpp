@@ -38,6 +38,7 @@ tab-size = 4
 #pragma comment( lib, "Advapi32.lib" )
 #include <winternl.h>
 #pragma comment( lib, "ntdll.lib" )
+#include "btop_igcl.hpp"
 #include <Pdh.h>
 #pragma comment( lib, "Pdh.lib" )
 #include <atlstr.h>
@@ -434,12 +435,34 @@ namespace Cpu {
 					cpu_temps.insert(cpu_temps.begin(), mb_system);
 			}
 
+			//? No cpu temperature from Libre Hardware Monitor (newer processors are often unsupported): use the ACPI thermal zone
+			if (cpu_temps.empty()) {
+				const double zone = Igcl::thermal_zone_temp();
+				if (zone > 0) cpu_temps.push_back((int)round(zone));
+			}
+
 			if (not gpus.empty()) {
-				for (auto& [ignore, g] : gpus) {
+				//? Libre Hardware Monitor reports no clock or temperature for Intel Arc/Xe graphics, ask the Intel driver instead
+				const auto igcl = Igcl::query();
+				for (auto& [name, g] : gpus) {
+					const Igcl::Reading* intel = nullptr;
+					for (const auto& r : igcl) {
+						if (r.name == name or name.contains(r.name) or r.name.contains(name)) { intel = &r; break; }
+					}
+					if (not intel and igcl.size() == 1 and (rng::count(gpu_order, name) > 0) and name.contains("Intel")) intel = &igcl.front();
+					if (intel) {
+						if (g.clock_mhz.empty() and intel->clock_mhz > 0) g.clock_mhz = to_string((int)round(intel->clock_mhz)) + " Mhz";
+						if (g.temp == 0 and intel->temp_c > 0) g.temp = (uint64_t)round(intel->temp_c);
+					}
 					if (g.cpu_gpu or g.mem_total < 1) {
 						//g.cpu_gpu = true;
 						if (g.mem_total < 1) g.mem_total = ohmr_shared_mem;
+						//? Integrated GPUs share the die with the CPU: use the CPU package temperature, else the ACPI thermal zone
 						if (g.temp == 0 and not cpu_temps.empty()) g.temp = cpu_temps.front();
+						if (g.temp == 0) {
+							const double zone = Igcl::thermal_zone_temp();
+							if (zone > 0) g.temp = (uint64_t)round(zone);
+						}
 					}
 				}
 			}
@@ -931,18 +954,24 @@ namespace Shared {
 	#endif
 		if (not enabled) return;
 		static int current = 0;
-		static const int x = Term::width / 2 - 15;
-		static const int y = Term::height / 2 - 10;
+		//? The big banner needs about 22 rows, smaller terminals get a one line title instead
+		static const bool compact = (Term::height < 22 or Term::width < 50);
+		static const int x = std::max(1, Term::width / 2 - 15);
+		static const int y = (compact ? std::max(1, Term::height / 2 - 4) : Term::height / 2 - 10);
+		static const int first = (compact ? 2 : 6);
 		static string old_status;
 
 		if (current == 0) {
-			std::cout	<< Fx::bg_black << Term::clear
-						<< Draw::banner_gen(y, 0, true)
-						<< Mv::to(y + 6, x) << Fx::fg_green << "--> " << Fx::b << Fx::fg_white << status << Fx::ub;
+			std::cout	<< Fx::bg_black << Term::clear;
+			if (compact)
+				std::cout << Mv::to(y, x) << "\x1b[1;31mBTOP++ " << Fx::fg_green << "(4win)" << Fx::fg_grey << " v" << Global::Version << Fx::reset << Fx::bg_black;
+			else
+				std::cout << Draw::banner_gen(y, 0, true);
+			std::cout	<< Mv::to(y + first, x) << Fx::fg_green << "--> " << Fx::b << Fx::fg_white << status << Fx::ub;
 		}
 		else {
-			std::cout	<< Mv::to(y + 6 + current - 1, x) << Fx::fg_dark_grey << "--> " << Fx::fg_grey << old_status
-						<< Mv::to(y + 6 + current, x) << Fx::fg_green << "--> " << Fx::b << Fx::fg_white << status << Fx::ub;
+			std::cout	<< Mv::to(y + first + current - 1, x) << Fx::fg_dark_grey << "--> " << Fx::fg_grey << old_status
+						<< Mv::to(y + first + current, x) << Fx::fg_green << "--> " << Fx::b << Fx::fg_white << status << Fx::ub;
 		}
 
 		old_status = status;
@@ -1203,6 +1232,11 @@ namespace Cpu {
 			OHMR_trigger();
 			
 			auto hz = OHMRrawStats.CpuClock;
+			if (hz <= 0) {
+				//? Libre Hardware Monitor found no cpu clock, use the Windows performance counters instead
+				const double mhz = Igcl::cpu_clock_mhz();
+				if (mhz > 0) hz = (int)round(mhz);
+			}
 			if (hz >= 1000) {
 				if (hz >= 10000) cpuHz = to_string((int)round(hz / 1000));
 				else cpuHz = to_string(round(hz / 100) / 10.0).substr(0, 3);
@@ -1442,6 +1476,8 @@ namespace Mem {
 			auto& only_physical = Config::getB("only_physical");
 			auto& disks = mem.disks;
 			disk_ios = 0;
+			//? I/O is stored as bytes per second, scaled by however long it has been since the last sample
+			const double io_per_sec = 1000.0 / max<uint64_t>(1, systime - old_systime);
 
 			vector<string> filter;
 			if (not disks_filter.empty()) {
@@ -1519,7 +1555,7 @@ namespace Mem {
 								if (disk.io_read.empty())
 									disk.io_read.push_back(0);
 								else
-									disk.io_read.push_back(max((int64_t)0, (diskperf.BytesRead.QuadPart - disk.old_io.at(0))));
+									disk.io_read.push_back(max((int64_t)0, (int64_t)round((diskperf.BytesRead.QuadPart - disk.old_io.at(0)) * io_per_sec)));
 								disk.old_io.at(0) = diskperf.BytesRead.QuadPart;
 								while (cmp_greater(disk.io_read.size(), max({1, width, Disk::width}) * 2)) disk.io_read.pop_front();
 
@@ -1527,7 +1563,7 @@ namespace Mem {
 								if (disk.io_write.empty())
 									disk.io_write.push_back(0);
 								else
-									disk.io_write.push_back(max((int64_t)0, (diskperf.BytesWritten.QuadPart - disk.old_io.at(1))));
+									disk.io_write.push_back(max((int64_t)0, (int64_t)round((diskperf.BytesWritten.QuadPart - disk.old_io.at(1)) * io_per_sec)));
 								disk.old_io.at(1) = diskperf.BytesWritten.QuadPart;
 								while (cmp_greater(disk.io_write.size(), max({1, width, Disk::width}) * 2)) disk.io_write.pop_front();
 
@@ -1571,6 +1607,18 @@ namespace Mem {
 	return mem;
 	}
 
+}
+
+namespace Disk {
+	//* Step the selected disk through "All" and every detected drive
+	void cycle(const int direction) {
+		vector<string> choices = { "All" };
+		choices.insert(choices.end(), Mem::current_mem.disks_order.begin(), Mem::current_mem.disks_order.end());
+		int index = v_index(choices, selected);
+		if (index >= (int)choices.size()) index = 0;
+		index = (index + (direction < 0 ? -1 : 1) + (int)choices.size()) % (int)choices.size();
+		selected = choices.at(index);
+	}
 }
 
 namespace Net {

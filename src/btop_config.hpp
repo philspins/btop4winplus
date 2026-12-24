@@ -41,6 +41,8 @@ namespace Config {
 	const vector<string> valid_graph_symbols = { "braille", "block", "tty" };
 	const vector<string> valid_graph_symbols_def = { "default", "braille", "block", "tty" };
 	const vector<string> valid_boxes = { "cpu", "mem", "net", "proc", "gpu", "disk" };
+	const vector<string> mem_views = { "default", "tall", "block", "bar", "combined" };
+	const vector<string> cpu_core_views = { "auto", "show", "hide" };
 	const vector<string> temp_scales = { "celsius", "fahrenheit", "kelvin", "rankine" };
 
 	extern vector<string> current_boxes;

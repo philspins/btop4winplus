@@ -9,13 +9,13 @@ namespace {
 		for (size_t i = 0; i < panels.size(); ++i) {
 			const auto& panel = panels[i];
 			const auto minimum = Layout::minimum(panel.name);
-			assert(panel.x >= 1 and panel.y >= 1);
+			assert(panel.x >= 1 and panel.y >= 1 + Layout::bar_rows);
 			assert(panel.x + panel.width <= width + 1);
 			assert(panel.y + panel.height <= height + 1);
 			assert(panel.width >= minimum[0] and panel.height >= minimum[1]);
 			area += panel.width * panel.height;
 			if (panel.name == "proc") {
-				assert(panel.y == 1 and panel.height == height);
+				assert(panel.y == 1 + Layout::bar_rows and panel.height == height - Layout::bar_rows);
 				assert(panel.x + panel.width == width + 1);
 			}
 			for (size_t j = 0; j < i; ++j) {
@@ -24,22 +24,22 @@ namespace {
 					or panel.y + panel.height <= other.y or other.y + other.height <= panel.y);
 			}
 		}
-		if (not panels.empty()) assert(area == width * height);
+		if (not panels.empty()) assert(area == width * (height - Layout::bar_rows));
 	}
 }
 
 int main() {
 	const auto dashboard = Layout::parse(Layout::dashboard);
 	assert((dashboard == Layout::Rows{{"cpu", "gpu"}, {"mem", "disk"}, {"net"}}));
-	assert((Layout::min_size(dashboard, false) == std::array<int, 2>{100, 24}));
-	assert((Layout::min_size(dashboard, true) == std::array<int, 2>{144, 24}));
-	const auto panels = Layout::arrange(dashboard, true, 144, 24);
+	assert((Layout::min_size(dashboard, false) == std::array<int, 2>{100, 25}));
+	assert((Layout::min_size(dashboard, true) == std::array<int, 2>{144, 25}));
+	const auto panels = Layout::arrange(dashboard, true, 144, 25);
 	assert(panels[0].name == "proc" and panels[0].x == 101);
-	assert(panels[1].name == "cpu" and panels[1].y == 1);
-	assert(panels[2].name == "gpu" and panels[2].y == 1);
-	assert(panels[3].name == "mem" and panels[3].y == 9);
-	assert(panels[4].name == "disk" and panels[4].y == 9);
-	assert(panels[5].name == "net" and panels[5].y == 19);
+	assert(panels[1].name == "cpu" and panels[1].y == 2);
+	assert(panels[2].name == "gpu" and panels[2].y == 2);
+	assert(panels[3].name == "mem" and panels[3].y == 10);
+	assert(panels[4].name == "disk" and panels[4].y == 10);
+	assert(panels[5].name == "net" and panels[5].y == 20);
 
 	for (const auto& invalid : {"", "/", "cpu/", "/gpu", "cpu,,gpu", "cpu,",
 		"cpu/cpu", "cpu,unknown", "proc", "cpu proc", "cpu:0:default"}) {
@@ -73,7 +73,7 @@ int main() {
 	}
 	bool rejected_small_terminal = false;
 	try {
-		Layout::arrange(dashboard, true, 143, 24);
+		Layout::arrange(dashboard, true, 143, 25);
 	}
 	catch (const std::invalid_argument&) {
 		rejected_small_terminal = true;

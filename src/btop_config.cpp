@@ -130,6 +130,10 @@ namespace Config {
 
 		{"cpu_wide",			"#* Show full-width cpu box."},
 
+		{"cpu_core_view",		"#* Per-core list in the cpu box, cycled with key x.\n"
+								"#* \"auto\" shows cores only while the cpu graph keeps about half of the box height,\n"
+								"#* \"show\" always shows as many cores as fit, \"hide\" shows only the total cpu line."},
+
 		{"show_uptime", 		"#* Shows the system uptime in the CPU box."},
 
 		{"check_temp", 			"#* Show cpu temperature."},
@@ -158,6 +162,22 @@ namespace Config {
 
 		{"show_page", 			"#* If page memory should be shown in memory box."},
 
+		{"mem_view",			"#* How the memory box draws its items, available values: \"default\", \"tall\", \"block\", \"bar\" and \"combined\".\n"
+								"#* \"tall\" drops the separator lines so each graph gets more rows, \"block\" uses solid block graphs,\n"
+								"#* \"bar\" adds a solid bar for the current value above each history graph, \"combined\" draws one stacked graph."},
+
+		{"mem_fine_blocks",		"#* Use eighth-block characters for the smooth edges of the \"combined\" memory graph.\n#* Needs a font that has them (e.g. DejaVu Sans Mono, Nerd Fonts); otherwise empty boxes are shown."},
+
+		{"mem_show_total",		"#* Show the \"Total\" line at the top of the memory box."},
+
+		{"mem_show_used",		"#* Show the \"Used\" item in the memory box."},
+
+		{"mem_show_available",	"#* Show the \"Available\" item in the memory box."},
+
+		{"mem_show_cached",		"#* Show the \"Cached\" item in the memory box."},
+
+		{"mem_show_commit",		"#* Show the \"Commit\" item in the memory box."},
+
 		{"show_disks", 			"#* If mem box should be split to also show disks info."},
 
 		{"only_physical", 		"#* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar."},
@@ -181,6 +201,10 @@ namespace Config {
 
 		{"net_sync", 			"#* Sync the auto scaling for download and upload to whichever currently has the highest scale."},
 
+		{"net_invert_lower",	"#* Toggles if the lower (upload) net graph should be inverted, growing downwards from the middle."},
+
+		{"disk_invert_lower",	"#* Toggles if the lower (write) disk graph should be inverted, growing downwards from the middle."},
+
 		{"net_iface", 			"#* Starts with the Network Interface specified here."},
 
 		{"show_battery", 		"#* Show battery stats in top right if battery is present."},
@@ -203,6 +227,8 @@ namespace Config {
 		{"proc_sorting", "cpu lazy"},
 		{"services_sorting", "cpu lazy"},
 		{"cpu_graph_upper", "total"},
+		{"cpu_core_view", "auto"},
+		{"mem_view", "default"},
 		{"cpu_graph_lower", "total"},
 		{"selected_gpu", "Auto"},
 		{"temp_scale", "celsius"},
@@ -246,6 +272,12 @@ namespace Config {
 		{"mem_graphs", true},
 		{"mem_below_net", false},
 		{"show_page", true},
+		{"mem_fine_blocks", false},
+		{"mem_show_total", true},
+		{"mem_show_used", true},
+		{"mem_show_available", true},
+		{"mem_show_cached", true},
+		{"mem_show_commit", true},
 		{"show_disks", true},
 		{"only_physical", true},
 		{"show_io_stat", true},
@@ -254,6 +286,8 @@ namespace Config {
 		{"io_graph_combined", false},
 		{"net_auto", true},
 		{"net_sync", false},
+		{"net_invert_lower", true},
+		{"disk_invert_lower", true},
 		{"show_battery", true},
 		{"vim_keys", false},
 		{"tty_mode", false},
@@ -459,6 +493,12 @@ namespace Config {
 
 		else if (name == "presets" and not presetsValid(value))
 			return false;
+
+		else if (name == "mem_view" and not v_contains(mem_views, value))
+			validError = "Invalid mem_view, use default, tall, block, bar or combined!";
+
+		else if (name == "cpu_core_view" and not v_contains(cpu_core_views, value))
+			validError = "Invalid cpu_core_view, use auto, show or hide!";
 
 		else if (name == "proc_sorting" and not v_contains(Proc::sort_vector, value))
 			validError = "Invalid process sorting option!";

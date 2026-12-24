@@ -166,8 +166,8 @@ void term_resize(bool force) {
 		if (Term::width < min_size.at(0) or Term::height < min_size.at(1)) {
 			cout << Term::clear << Global::bg_black << Global::fg_white << Mv::to((Term::height / 2) - 2, (Term::width / 2) - 11)
 				 << "Terminal size too small:" << Mv::to((Term::height / 2) - 1, (Term::width / 2) - 10)
-				 << " Width = " << (Term::width < min_size.at(1) ? Global::fg_red : Global::fg_green) << Term::width
-				 << Global::fg_white << " Height = " << (Term::height < min_size.at(0) ? Global::fg_red : Global::fg_green) << Term::height
+				 << " Width = " << (Term::width < min_size.at(0) ? Global::fg_red : Global::fg_green) << Term::width
+				 << Global::fg_white << " Height = " << (Term::height < min_size.at(1) ? Global::fg_red : Global::fg_green) << Term::height
 				 << Mv::to((Term::height / 2) + 1, (Term::width / 2) - 12) << Global::fg_white
 				 << "Needed for current config:" << Mv::to((Term::height / 2) + 2, (Term::width / 2) - 10)
 				 << "Width = " << min_size.at(0) << " Height = " << min_size.at(1) << flush;
@@ -432,7 +432,7 @@ namespace Runner {
 				redraw = false;
 			}
 
-			if (not pause_output) output += conf.clock;
+			if (not pause_output) output += Draw::titleBar() + conf.clock;
 			if (not conf.overlay.empty() and not conf.background_update) pause_output = true;
 			if (output.empty() and not pause_output) {
 				if (empty_bg.empty()) {

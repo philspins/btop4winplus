@@ -79,6 +79,17 @@ namespace Draw {
 
 	bool update_clock(bool force=false);
 
+	//* Rows reserved at the top of the screen for the title bar (0 in the legacy layout, where the items sit in the cpu box title)
+	extern int bar_height;
+	extern string bar_clock, bar_battery;  //? text (with colours) shown at the right of the title bar
+	extern int bar_clock_len, bar_battery_len;
+
+	//* Menu / preset / cpu cores / refresh items starting at column <x> on row <y>. With <boxed> each item is wrapped in <left>/<right> title brackets.
+	string titleItems(const int y, const int x, const bool boxed, const string& left = "", const string& right = "");
+
+	//* Full title bar row, empty when no row is reserved for it
+	string titleBar();
+
 	//* Class holding a percentage meter
 	class Meter {
 		int width;

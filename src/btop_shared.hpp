@@ -179,6 +179,10 @@ namespace Disk {
 	extern string box;
 	extern int x, y, width, height;
 	extern bool shown, redraw;
+	//? "All" or a mount such as "C:\\" - which disk the panel shows details and I/O graphs for
+	extern string selected;
+	//* Select the next (+1) or previous (-1) disk, wrapping through "All"
+	void cycle(const int direction);
 	string draw(const Mem::mem_info& mem, bool force_redraw=false, bool data_same=false);
 }
 

@@ -33,6 +33,9 @@
     <ClCompile Include="src\btop_theme.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\btop_igcl.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\btop_tools.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -54,6 +57,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\btop_input.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\btop_igcl.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\btop_layout.hpp">

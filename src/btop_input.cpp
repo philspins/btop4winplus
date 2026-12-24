@@ -125,6 +125,7 @@ namespace Input {
 				else if (iRec.Event.KeyEvent.bKeyDown) {
 					char c = iRec.Event.KeyEvent.uChar.UnicodeChar;
 
+					if (c == 3) clean_quit(0);  //? Ctrl+C (console input is not in processed mode)
 					if (c > 32 and c < 126)
 						key = c;
 					else
@@ -439,6 +440,15 @@ namespace Input {
 					last_press = time_ms();
 					redraw = true;
 				}
+				else if (key == "x") {
+					//? Cycle the per-core list: auto -> show -> hide
+					const auto& view = Config::getS("cpu_core_view");
+					Config::set("cpu_core_view", view == "auto" ? "show"s : (view == "show" ? "hide"s : "auto"s));
+					atomic_wait(Runner::active);
+					Draw::calcSizes();
+					Runner::run("all", true, true);
+					return;
+				}
 				else if (key == "-" and Config::getI("update_ms") >= 200) {
 					int sub = (Config::getI("update_ms") >= 2000 and last_press >= time_ms() - 200
 						and rng::all_of(Input::history, [](const auto& str){ return str == "-"; })
@@ -453,6 +463,14 @@ namespace Input {
 					Runner::run("cpu", no_update, redraw);
 					return;
 				}
+			}
+
+			//? Rotate the disk panel through "All" and each drive
+			if (Disk::shown and is_in(key, "v", "V")) {
+				atomic_wait(Runner::active);
+				Disk::cycle(key == "V" ? -1 : 1);
+				Runner::run("all", true, true);
+				return;
 			}
 
 			if (Disk::shown and key == "i") {
