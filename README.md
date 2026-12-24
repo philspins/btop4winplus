@@ -216,6 +216,55 @@ Also needs a UTF8 locale and a font that covers:
 
 ![Screenshot 3](Img/tty.png)
 
+#### Layouts and graph styles
+
+Everything below is configurable from the options menu, the layout and graph style can be mixed freely.
+
+##### Dashboard with TTY graph symbols
+
+![Dashboard with TTY graphs](Img/dashboard-tty.png)
+
+Default dashboard (`cpu,gpu/mem,disk/net`) with `graph_symbol = "tty"`, which only uses shading characters and works in
+any font. The cpu core list is on `auto` (hidden when it would squash the graph) and the memory box uses the compact
+`default` style with graphs, the Total line and the page file (`show_page`) enabled.
+
+##### Dashboard with braille graphs
+
+![Dashboard with braille graphs](Img/dashboard-braille.png)
+
+The same dashboard with the default braille graph symbol and cpu cores on `auto`.
+
+##### CPU core list with the combined memory view
+
+![CPU cores and combined memory graph](Img/classic-cores-combined.png)
+
+GPU and disk panels hidden (keys `5` and `6`), so the disks are shown inside the memory box. `cpu_core_view = "show"`
+lists every core, the refresh rate is set to 100 ms and the memory box uses `mem_view = "combined"`: one stacked history of
+used and cached memory with a legend underneath.
+
+##### GPU panel, split cpu graph and combined memory
+
+![GPU panel with split cpu graph](Img/gpu-combined-mem.png)
+
+GPU panel shown with the disk panel hidden. The cpu graph is split into an upper and a lower half (user above, kernel
+below), `cpu_core_view = "hide"` gives the graphs the whole box, and memory uses `mem_view = "combined"` with braille symbols.
+
+##### Block graphs with bar-style memory
+
+![Block graphs with bar memory](Img/block-bar-mem.png)
+
+`graph_symbol = "block"` for every box, the dedicated disk panel with per drive read/write graphs (`graph_symbol_disk`) and
+`mem_view = "bar"`: each memory item (Used, Available, Cached, Commit) gets a solid bar for the current value above its
+history graph. The Total line is shown.
+
+##### Block graphs with a single memory item
+
+![Block graphs with only Used memory](Img/block-used-only.png)
+
+Same block style with the memory box reduced to a single item: `mem_show_total`, `mem_show_available`, `mem_show_cached` and
+`mem_show_commit` are off, so the Used graph gets all the available height. The battery meter, remaining time and clock are
+on the title row at the top.
+
 #### Options-menu
 
 GPU monitoring settings are grouped under the GPU tab (press `3` in the options menu) and disk settings under the disk tab (`5`).
