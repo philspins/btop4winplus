@@ -265,6 +265,22 @@ Same block style with the memory box reduced to a single item: `mem_show_total`,
 `mem_show_commit` are off, so the Used graph gets all the available height. The battery meter, remaining time and clock are
 on the title row at the top.
 
+##### Minimum size
+
+![Minimum terminal size](Img/minimum-size.png)
+
+The dashboard at roughly its minimum size (100 columns). The cpu and gpu boxes split the row 50/50 to line up with the memory
+and disk row, `cpu_core_view = "hide"` gives the graphs the whole cpu box and the memory box shows only the Used item. The
+disk panel is hidden, so the disks are shown inside the memory box. Refresh rate is 1400 ms.
+
+##### Process sidebar without the GPU panel
+
+![Process sidebar, no GPU](Img/process-sidebar.png)
+
+Press `4` to show the process list as a full-height sidebar. The GPU panel is hidden (key `5`), so the cpu box uses the whole
+row and, with `cpu_core_view = "auto"`, lists the cores that fit under its graph. Memory uses the default style with graphs for
+Used, Available, Cached and Commit, the disks are shown inside the memory box and the refresh rate is 200 ms.
+
 #### Options-menu
 
 GPU monitoring settings are grouped under the GPU tab (press `3` in the options menu) and disk settings under the disk tab (`5`).
