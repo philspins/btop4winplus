@@ -738,20 +738,29 @@ namespace Cpu {
 		//? Overall clock speed and temperature in the upper right of the title row, matching the gpu box
 		if (not cpuHz.empty() or show_temps) {
 			const int info_y = cpu_bottom ? y + height - 1 : y;
-			const int field_w = min(30, width - 30);
-			string text;
-			int text_len = 2;
+			const int field_w = min(30, width - 14);
+			string clock_text, temp_text_c;
+			int clock_len = 0, temp_len = 0;
 			if (not cpuHz.empty()) {
-				text += Theme::c("title") + Fx::b + "Clock " + Theme::c("main_fg") + Fx::ub + cpuHz;
-				text_len += 6 + (int)cpuHz.size();
+				clock_text = Theme::c("title") + Fx::b + "Clock " + Theme::c("main_fg") + Fx::ub + cpuHz;
+				clock_len = 6 + (int)cpuHz.size();
 			}
 			if (show_temps) {
 				const auto [temp, unit] = celsius_to(cpu.temp.at(0).back(), temp_scale);
 				const string temp_text = to_string(temp) + unit;
-				if (not text.empty()) { text += "  "; text_len += 2; }
-				text += Theme::c("title") + Fx::b + "Temp " + Fx::ub
+				temp_text_c = Theme::c("title") + Fx::b + "Temp " + Fx::ub
 					+ Theme::g("temp").at(clamp(cpu.temp.at(0).back() * 100 / cpu.temp_max, 0ll, 100ll)) + temp_text;
-				text_len += 5 + (int)ulen(temp_text);
+				temp_len = 5 + (int)ulen(temp_text);
+			}
+			//? Both fit, otherwise the clock is dropped first (narrow boxes keep the temperature)
+			string text;
+			int text_len = 2;
+			if (clock_len > 0 and temp_len > 0 and field_w < 2 + clock_len + 2 + temp_len) { clock_text.clear(); clock_len = 0; }
+			if (clock_len > 0) { text += clock_text; text_len += clock_len; }
+			if (temp_len > 0) {
+				if (not text.empty()) { text += "  "; text_len += 2; }
+				text += temp_text_c;
+				text_len += temp_len;
 			}
 			if (field_w >= text_len) {
 				out += Mv::to(info_y, x + width - 1 - field_w) + Theme::c("cpu_box") + Fx::ub + Symbols::h_line * field_w
