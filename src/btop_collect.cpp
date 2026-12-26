@@ -66,6 +66,7 @@ tab-size = 4
 
 #ifdef LHM_Enabled
 	#pragma comment(lib, "external\\CPPdll.lib")
+	#pragma comment(lib, "delayimp.lib")
 	_declspec(dllexport) std::string FetchLHMValues();
 	_declspec(dllexport) std::string FetchLHMReport();
 #endif

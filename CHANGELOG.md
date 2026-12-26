@@ -1,3 +1,7 @@
+## Unreleased
+
+* Fixed: The GPU build failed with "CPPdll.dll was not found" (and could not find its themes and config) when started through the winget command alias, because Windows resolves DLLs next to the symlink. `CPPdll.dll` is now delay-loaded and the exe restarts itself from its real location when launched through a link.
+
 ## v1.1.0
 
 * Added: winget manifests for both packages in `packaging/winget`.

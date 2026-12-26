@@ -536,9 +536,47 @@ namespace Runner {
 
 
 //* --------------------------------------------- Main starts here! ---------------------------------------------------
+//? Started through a symlink (winget's command alias): Windows then looks for DLLs and data next to the link instead of
+//? next to the real exe. Run the real exe instead, it inherits the console and the elevation of this process.
+static void relaunchFromRealPath() {
+	if (GetEnvironmentVariableW(L"BTOP4WIN_RELAUNCHED", nullptr, 0) != 0) return;
+	wchar_t self[32768] = { 0 };
+	if (GetModuleFileNameW(nullptr, self, 32768) == 0) return;
+	HANDLE h = CreateFileW(self, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (h == INVALID_HANDLE_VALUE) return;
+	static wchar_t real[32768] = { 0 };
+	const DWORD len = GetFinalPathNameByHandleW(h, real, 32768, FILE_NAME_NORMALIZED);
+	CloseHandle(h);
+	if (len == 0 or len >= 32768) return;
+	std::wstring real_path(real);
+	if (real_path.starts_with(L"\\\\?\\UNC\\")) real_path = L"\\\\" + real_path.substr(8);
+	else if (real_path.starts_with(L"\\\\?\\")) real_path = real_path.substr(4);
+	if (_wcsicmp(real_path.c_str(), self) == 0) return;
+
+	//? Arguments are everything after the first token of the command line
+	const wchar_t* cl = GetCommandLineW();
+	if (*cl == L'"') { cl++; while (*cl and *cl != L'"') cl++; if (*cl) cl++; }
+	else while (*cl and *cl != L' ' and *cl != L'\t') cl++;
+	std::wstring cmd = L"\"" + real_path + L"\"" + cl;
+
+	SetEnvironmentVariableW(L"BTOP4WIN_RELAUNCHED", L"1");
+	STARTUPINFOW si{}; si.cb = sizeof(si);
+	PROCESS_INFORMATION pi{};
+	if (not CreateProcessW(real_path.c_str(), cmd.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) return;
+	//? Ctrl+C reaches both processes, the child does the clean up
+	SetConsoleCtrlHandler(nullptr, TRUE);
+	WaitForSingleObject(pi.hProcess, INFINITE);
+	DWORD code = 0;
+	GetExitCodeProcess(pi.hProcess, &code);
+	CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+	ExitProcess(code);
+}
+
 int main(int argc, char **argv) {
 
 	//? ------------------------------------------------ INIT ---------------------------------------------------------
+
+	relaunchFromRealPath();
 
 	Global::start_time = time_s();
 
