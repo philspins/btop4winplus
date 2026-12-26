@@ -10,10 +10,10 @@ NestedInstallerFiles:
     PortableCommandAlias: btop4win
 Commands:
   - btop4win
-ReleaseDate: 2026-01-01   # TODO: set to the release date
+ReleaseDate: 2026-12-25
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/philspins/btop4winplus/releases/download/v1.1.0/btop4winplus-gpu-1.1.0-x64.zip
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000   # TODO: contents of the .sha256 file, upper case
+    InstallerSha256: 83757E5B89A3754AE421D2EA04475D4A13356E0B2F6A3AFB67754E4B8F867196
 ManifestType: installer
 ManifestVersion: 1.6.0
