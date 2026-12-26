@@ -32,6 +32,13 @@ under a new name: **btop4win+++**. It is still based on the work of
 credits. The executable, config file and theme folder keep their `btop4win` names, so
 existing setups keep working.
 
+##### 25 December 2026
+
+Release v1.1.0
+
+First release of btop4win+++, available as a standard and a GPU zip (see Releases). winget manifests
+are in `packaging/winget`.
+
 ##### 24 December 2026
 
 Added a dedicated GPU panel with load history and a right-hand summary of clock speed,

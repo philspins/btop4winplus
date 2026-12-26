@@ -1,4 +1,6 @@
-## Unreleased
+## v1.1.0
+
+* Added: winget manifests for both packages in `packaging/winget`.
 
 * Added: Line ending lint (`scripts/check-line-endings.ps1`, run in CI): files are LF in git and CRLF in the working tree (`.gitattributes`, `.editorconfig`). Source files that had drifted to LF were converted back to CRLF.
 * Fixed: The page file (`show_page`) is now sized and drawn reliably in every memory view; toggling it or opening the box before the first sample no longer hides the Page section.
