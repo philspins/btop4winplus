@@ -591,10 +591,25 @@ int main(int argc, char **argv) {
 	wchar_t self_path[FILENAME_MAX] = { 0 };
 	GetModuleFileNameW(nullptr, self_path, FILENAME_MAX);
 
-	Config::conf_dir = fs::path(self_path).remove_filename();
+	//? Settings and the log live in a user folder (%APPDATA%\\btop4win, or BTOP4WIN_CONFIG_DIR) so they survive reinstalls
+	//? and upgrades, which replace the folder the exe is in. The bundled themes stay next to the exe.
+	const fs::path exe_dir = fs::path(self_path).remove_filename();
+	fs::path user_dir;
+	{
+		wchar_t buf[FILENAME_MAX] = { 0 };
+		if (GetEnvironmentVariableW(L"BTOP4WIN_CONFIG_DIR", buf, FILENAME_MAX) > 0) user_dir = buf;
+		else if (GetEnvironmentVariableW(L"APPDATA", buf, FILENAME_MAX) > 0) user_dir = fs::path(buf) / "btop4win";
+	}
+	std::error_code dir_ec;
+	if (not user_dir.empty()) fs::create_directories(user_dir, dir_ec);
+	Config::conf_dir = (user_dir.empty() or dir_ec) ? exe_dir : user_dir;
 	Config::conf_file = Config::conf_dir / "btop.conf";
+	//? First run with the new location: take over the config that used to sit next to the exe
+	if (Config::conf_dir != exe_dir and not fs::exists(Config::conf_file) and fs::exists(exe_dir / "btop.conf"))
+		fs::copy_file(exe_dir / "btop.conf", Config::conf_file, dir_ec);
 	Logger::logfile = Config::conf_dir / "btop.log";
-	Theme::theme_dir = Config::conf_dir / "themes";
+	Theme::theme_dir = exe_dir / "themes";
+	Theme::user_theme_dir = Config::conf_dir / "themes";
 
 	//? Config init
 	{	vector<string> load_warnings;

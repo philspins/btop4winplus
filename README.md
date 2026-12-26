@@ -188,7 +188,8 @@ Btop4win+++ uses the same theme files as btop++, bpytop and bashtop (some color 
 
 See [themes](https://github.com/aristocratos/btop/tree/master/themes) folder for available themes.
 
-Themes are located in the themes folder in the same location as btop4win.exe.
+Themes are located in the themes folder in the same location as btop4win.exe. Your own themes can go in
+`%APPDATA%\btop4win\themes`, they are listed together with the bundled ones.
 
 Let me know if you want to contribute with new themes.
 
@@ -440,7 +441,9 @@ The platform-independent layout checks can be run with
 ## Configurability
 
 All options changeable from within UI.
-Config and log files stored in same folder as btop4win.exe
+Config and log files are stored in `%APPDATA%\btop4win` (set the `BTOP4WIN_CONFIG_DIR` environment variable to use another
+folder), so settings survive reinstalls and upgrades. A `btop.conf` next to btop4win.exe from an older version is copied
+there on the first start.
 
 #### btop.conf: (auto generated if not found)
 

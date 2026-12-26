@@ -1,3 +1,7 @@
+## Unreleased
+
+* Changed: `btop.conf` and `btop.log` now live in `%APPDATA%\btop4win` (override with the `BTOP4WIN_CONFIG_DIR` environment variable) so settings survive reinstalls and upgrades. An existing `btop.conf` next to the exe is copied there on first start. Your own themes can go in `%APPDATA%\btop4win\themes`.
+
 ## v1.1.1
 
 * Fixed: The GPU build failed with "CPPdll.dll was not found" (and could not find its themes and config) when started through the winget command alias, because Windows resolves DLLs next to the symlink. `CPPdll.dll` is now delay-loaded and the exe restarts itself from its real location when launched through a link.
