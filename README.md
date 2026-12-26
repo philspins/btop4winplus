@@ -32,6 +32,12 @@ under a new name: **btop4win+++**. It is still based on the work of
 credits. The executable, config file and theme folder keep their `btop4win` names, so
 existing setups keep working.
 
+##### 26 December 2026 (v1.1.2)
+
+Release v1.1.2
+
+Settings and the log are now stored in `%APPDATA%\btop4win` so they survive reinstalls and upgrades.
+
 ##### 26 December 2026
 
 Release v1.1.1

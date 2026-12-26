@@ -1,4 +1,4 @@
-## Unreleased
+## v1.1.2
 
 * Changed: `btop.conf` and `btop.log` now live in `%APPDATA%\btop4win` (override with the `BTOP4WIN_CONFIG_DIR` environment variable) so settings survive reinstalls and upgrades. An existing `btop.conf` next to the exe is copied there on first start. Your own themes can go in `%APPDATA%\btop4win\themes`.
 
