@@ -32,6 +32,12 @@ under a new name: **btop4win+++**. It is still based on the work of
 credits. The executable, config file and theme folder keep their `btop4win` names, so
 existing setups keep working.
 
+##### 26 December 2026
+
+Release v1.1.1
+
+Fixes the GPU build failing to start when launched through the winget command alias.
+
 ##### 25 December 2026
 
 Release v1.1.0
